@@ -1,0 +1,13 @@
+{
+  "name": "receipt-tracker-tool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Receipt Tracker Tool with Azure OpenAI parsing and local watcher service",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "watcher": "node receipt-watcher-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
