@@ -1,0 +1,3181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Receipt Log — 出差消费记录</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #080808;
+    --bg1: #0f0f0f;
+    --bg2: #151515;
+    --bg3: #1c1c1c;
+    --border: #222;
+    --border2: #2a2a2a;
+    --text: #e2e2d8;
+    --text2: #888;
+    --text3: #444;
+    --accent: #e8d84a;
+    --accent2: #c4b830;
+    --red: #ff4455;
+    --green: #44cc88;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --display: 'Bebas Neue', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 28px;
+    height: 56px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--bg1);
+    position: relative;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--display);
+    font-size: 26px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .logo-dot { color: var(--text3); font-size: 20px; margin: 0 4px; }
+  .trip-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border: 1px solid var(--border2);
+    padding: 3px 8px;
+    border-radius: 2px;
+  }
+  .header-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 7px 16px;
+    border-radius: 3px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #f5ea4a; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(232,216,74,0.3); }
+  .btn-primary:disabled { opacity: 0.4; transform: none; box-shadow: none; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border2); }
+  .btn-ghost:hover { border-color: var(--text2); color: var(--text); }
+  .btn-danger { background: rgba(255,68,85,0.1); color: var(--red); border: 1px solid rgba(255,68,85,0.2); }
+  .btn-danger:hover { background: rgba(255,68,85,0.2); }
+
+  /* LAYOUT */
+  .body { display: flex; flex: 1; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: var(--bg1);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 20px 16px;
+    gap: 20px;
+    position: relative;
+    transition: width 0.2s ease, padding 0.2s ease;
+  }
+  .sidebar.wide { width: 360px; }
+  .sidebar::-webkit-scrollbar { width: 3px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  .stat-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+  }
+  .stat-lbl {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .stat-num {
+    font-family: var(--display);
+    font-size: 38px;
+    color: var(--accent);
+    line-height: 1;
+    letter-spacing: 1px;
+  }
+  .stat-num.green { color: var(--green); }
+  .stat-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+  .rate-editor {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .rate-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rate-input {
+    width: 76px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 7px;
+    border-radius: 3px;
+    outline: none;
+    text-align: right;
+  }
+  .rate-input:focus { border-color: var(--accent); }
+  .rate-btn {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 5px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rate-btn:hover { border-color: var(--accent); background: rgba(232,216,74,0.08); }
+  .rate-meta {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    line-height: 1.6;
+    margin-top: 6px;
+  }
+  .mini-sel {
+    width: 100%;
+    margin-top: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 6px 8px;
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+  }
+  .mini-sel:focus { border-color: var(--accent); }
+
+  .section-hd {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .cat-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .cat-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background 0.1s;
+    border: 1px solid transparent;
+  }
+  .cat-row:hover { background: var(--bg3); }
+  .cat-row.active { background: var(--bg3); border-color: var(--border2); }
+  .cat-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .cat-name { font-size: 13px; color: var(--text2); flex: 1; transition: color 0.1s; }
+  .cat-row:hover .cat-name, .cat-row.active .cat-name { color: var(--text); }
+  .cat-meta { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+
+  .chart-wrap { position: relative; height: 180px; }
+
+  /* MAIN */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg1);
+    flex-shrink: 0;
+  }
+
+  .search-wrap { position: relative; }
+  .search-input {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 7px 12px 7px 32px;
+    border-radius: 3px;
+    width: 200px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text3);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .sel {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 7px 10px;
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+  }
+  .sel:focus { border-color: var(--accent); }
+  .sel option { background: #111; color: var(--text); }
+
+  .count-info { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--text3); }
+  .progress-line {
+    height: 24px;
+    background: var(--bg1);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+  }
+  .progress-fill {
+    position: absolute; top: 0; left: 0; height: 100%;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: sweep 1.4s ease-in-out infinite;
+    width: 50%;
+    opacity: 0.28;
+  }
+  .progress-label {
+    position: relative;
+    z-index: 1;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    color: var(--text2);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  @keyframes sweep { 0% { transform: translateX(-200%); } 100% { transform: translateX(400%); } }
+
+  /* DROP ZONE */
+  .drop-zone {
+    margin: 16px 20px 0;
+    border: 1px dashed var(--border2);
+    border-radius: 4px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    background: var(--bg1);
+  }
+  .drop-zone:hover, .drop-zone.over {
+    border-color: var(--accent);
+    background: rgba(232,216,74,0.04);
+  }
+  .drop-zone-inner { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .drop-icon { font-size: 22px; opacity: 0.5; }
+  .drop-text { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .drop-text b { color: var(--accent); font-weight: 500; }
+
+  /* TABLE */
+  .table-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 20px 20px;
+  }
+  .table-container::-webkit-scrollbar { width: 4px; }
+  .table-container::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  thead tr {
+    border-bottom: 1px solid var(--border2);
+  }
+  th {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 500;
+    white-space: nowrap;
+    user-select: none;
+  }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { color: var(--text2); }
+  tbody tr {
+    border-bottom: 1px solid #111;
+    transition: background 0.1s;
+    cursor: pointer;
+  }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+  tbody tr.selected { background: rgba(232,216,74,0.04) !important; }
+  tbody tr.duplicate-row { box-shadow: inset 3px 0 0 #ff9f43; background: rgba(255,159,67,0.06); }
+  td {
+    padding: 10px 10px;
+    font-size: 13px;
+    color: var(--text2);
+    vertical-align: middle;
+    max-width: 200px;
+  }
+  td.primary { color: var(--text); font-weight: 500; }
+  .dup-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,159,67,0.28);
+    color: #ffb259;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .thumb-img {
+    width: 36px; height: 36px;
+    object-fit: cover;
+    border-radius: 3px;
+    border: 1px solid var(--border2);
+    display: block;
+  }
+  .thumb-placeholder {
+    width: 36px; height: 36px;
+    background: var(--bg3);
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; opacity: 0.4;
+  }
+  .cat-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    font-family: var(--mono);
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .amount-cell {
+    font-family: var(--display);
+    font-size: 20px;
+    letter-spacing: 0.5px;
+    color: var(--accent) !important;
+    white-space: nowrap;
+  }
+  .cny-small {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    display: block;
+    margin-top: 1px;
+  }
+  .inline-edit {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    width: 100%;
+    padding: 2px 4px;
+    outline: none;
+  }
+  .inline-edit:focus { border-bottom-color: var(--accent); }
+  .inline-sel {
+    background: transparent;
+    border: none;
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+    outline: none;
+    padding: 0;
+  }
+  .delete-btn {
+    background: none;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+  .delete-btn:hover { color: var(--red); background: rgba(255,68,85,0.1); }
+
+  .empty-state {
+    padding: 80px 20px;
+    text-align: center;
+  }
+  .empty-emoji { font-size: 52px; margin-bottom: 16px; opacity: 0.25; }
+  .empty-text { font-family: var(--mono); font-size: 12px; color: var(--text3); line-height: 2; }
+
+  /* DETAIL PANEL */
+  .detail-panel {
+    width: 320px;
+    flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    background: var(--bg1);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 0;
+    transition: width 0.2s ease;
+    position: relative;
+  }
+  .detail-panel.wide { width: 540px; }
+  .detail-panel.hidden { width: 0; overflow: hidden; padding: 0; border: none; }
+  .detail-panel::-webkit-scrollbar { width: 3px; }
+  .detail-panel::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  .detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .detail-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+  .panel-close {
+    background: none; border: none;
+    color: var(--text3); cursor: pointer; font-size: 20px;
+    padding: 2px 6px; border-radius: 3px; transition: all 0.15s;
+    line-height: 1;
+  }
+  .panel-close:hover { color: var(--text); background: var(--bg3); }
+  .panel-actions { display: flex; align-items: center; gap: 6px; }
+  .panel-expand {
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--text3);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    transition: all 0.15s;
+    line-height: 1;
+    font-family: var(--mono);
+  }
+  .panel-expand:hover { color: var(--text); border-color: var(--text3); background: var(--bg3); }
+  .edge-toggle {
+    position: fixed;
+    top: 50vh;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 700;
+    z-index: 12;
+    box-shadow: none;
+    text-shadow: 0 0 12px rgba(232,216,74,0.35);
+    padding: 0;
+    line-height: 1;
+  }
+  .edge-toggle:hover { color: #fff07a; transform: translateY(-50%) scale(1.08); }
+  .sidebar-toggle { right: 4px; }
+  .detail-toggle { left: 4px; }
+
+  .detail-img-wrap {
+    position: relative;
+    overflow: hidden;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-img-wrap img {
+    width: 100%;
+    display: block;
+    max-height: 280px;
+    object-fit: contain;
+  }
+  .detail-img-zoom {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    background: rgba(0,0,0,0.72);
+    color: var(--text);
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 16px;
+    transition: all 0.15s;
+    z-index: 2;
+  }
+  .detail-img-zoom:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-1px);
+  }
+  .detail-body { padding: 18px 18px 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .detail-field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .detail-val { font-size: 14px; color: var(--text); }
+  .detail-amount {
+    font-family: var(--display);
+    font-size: 42px;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .detail-cny {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text3);
+    margin-top: 2px;
+  }
+  .detail-note {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 3px;
+    resize: vertical;
+    outline: none;
+    min-height: 70px;
+  }
+  .detail-note:focus { border-color: var(--accent); }
+  .parse-alert {
+    border: 1px solid rgba(255, 159, 67, 0.3);
+    background: rgba(255, 159, 67, 0.08);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .parse-alert.good {
+    border-color: rgba(68, 204, 136, 0.28);
+    background: rgba(68, 204, 136, 0.08);
+  }
+  .parse-alert-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #ffb259;
+    margin-bottom: 6px;
+  }
+  .parse-alert.good .parse-alert-title {
+    color: var(--green);
+  }
+  .parse-alert-body {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text2);
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 999;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--bg1);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    width: 440px;
+    max-width: 90vw;
+    padding: 28px;
+    transform: translateY(10px);
+    transition: transform 0.2s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-title {
+    font-family: var(--display);
+    font-size: 24px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+  .form-row { margin-bottom: 16px; }
+  .form-row label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  .form-input {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 9px 12px;
+    border-radius: 3px;
+    outline: none;
+  }
+  .form-input:focus { border-color: var(--accent); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 28px; right: 28px;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--accent);
+    padding: 12px 18px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    z-index: 9999;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.25s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.error { border-left-color: var(--red); }
+
+  /* TABS */
+  .view-tabs { display: flex; gap: 2px; }
+  .tab-btn {
+    background: none; border: none;
+    font-family: var(--mono); font-size: 10px;
+    color: var(--text3); cursor: pointer;
+    padding: 6px 12px; border-radius: 3px;
+    letter-spacing: 1px; text-transform: uppercase;
+    transition: all 0.15s;
+  }
+  .tab-btn.active { background: var(--bg3); color: var(--text); }
+  .tab-btn:hover:not(.active) { color: var(--text2); }
+
+  /* STATS VIEW */
+  .stats-view {
+    flex: 1; overflow-y: auto;
+    padding: 20px;
+    display: none;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    align-content: start;
+  }
+  .stats-view.active { display: grid; }
+  .stats-view::-webkit-scrollbar { width: 4px; }
+  .stats-view::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  .stat-card2 {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+  }
+  .stat-card2.daily-card {
+    min-height: 200px;
+    max-height: 220px;
+    overflow: hidden;
+  }
+  .daily-chart-wrap {
+    position: relative;
+    height: 140px;
+  }
+  .stat-card2 h3 {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .cat-bar-row {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .cat-bar-name { font-size: 12px; color: var(--text2); width: 40px; flex-shrink: 0; }
+  .cat-bar-track { flex: 1; height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .cat-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+  .cat-bar-val { font-family: var(--mono); font-size: 10px; color: var(--text3); width: 55px; text-align: right; flex-shrink: 0; }
+
+  .top-merchant { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .top-merchant:last-child { border: none; }
+  .top-merchant-rank { font-family: var(--display); font-size: 24px; color: var(--text3); width: 28px; }
+  .top-merchant-name { flex: 1; font-size: 13px; color: var(--text); }
+  .top-merchant-amount { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+
+  /* Responsive scroll fix */
+  .table-view { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .table-view.hidden { display: none; }
+
+  /* API key setup */
+  .api-setup {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    z-index: 9998;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .api-card {
+    background: var(--bg1);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 40px;
+    width: 480px;
+    max-width: 90vw;
+  }
+  .api-card h1 { font-family: var(--display); font-size: 40px; color: var(--accent); letter-spacing: 3px; margin-bottom: 6px; }
+  .api-card p { font-family: var(--mono); font-size: 11px; color: var(--text3); margin-bottom: 28px; line-height: 1.8; }
+  .api-card .form-input { font-family: var(--mono); font-size: 13px; letter-spacing: 1px; }
+  .api-hint { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 8px; }
+  .api-hint a { color: var(--accent); text-decoration: none; }
+  .api-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .api-note {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg2);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    line-height: 1.8;
+  }
+
+  /* LINE ITEMS */
+  .items-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .items-table th {
+    font-family: var(--mono); font-size: 9px; color: var(--text3);
+    letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--border);
+  }
+  .items-table th.right, .items-table td.right { text-align: right; }
+  .items-table tbody tr { border-bottom: 1px solid #111; transition: background 0.1s; }
+  .items-table tbody tr:hover { background: var(--bg3); }
+  .items-table tbody tr.excluded { opacity: 0.45; background: rgba(255,68,85,0.04); }
+  .items-table td {
+    padding: 7px 6px; font-size: 12px; color: var(--text2); vertical-align: middle;
+  }
+  .items-table td.name-cell { color: var(--text); max-width: none; white-space: normal; word-break: break-word; }
+  .items-table tbody tr.excluded td.name-cell,
+  .items-table tbody tr.excluded td.mono,
+  .items-table tbody tr.excluded td.right {
+    text-decoration: line-through;
+  }
+  .items-table td input {
+    background: transparent; border: none; border-bottom: 1px solid transparent;
+    color: inherit; font-family: var(--sans); font-size: 12px;
+    width: 100%; outline: none; padding: 1px 2px;
+  }
+  .items-table td input:focus { border-bottom-color: var(--accent); }
+  .items-table td.mono { font-family: var(--mono); font-size: 11px; }
+  .item-del-btn {
+    background: none; border: none; color: var(--text3); cursor: pointer;
+    font-size: 11px; padding: 4px 7px; border-radius: 3px; transition: all 0.15s;
+    font-family: var(--mono); border: 1px solid var(--border2);
+    display: inline-flex; align-items: center; justify-content: center;
+    white-space: nowrap; writing-mode: horizontal-tb; text-orientation: mixed;
+  }
+  .item-del-btn:hover { color: var(--red); background: rgba(255,68,85,0.1); }
+  .item-del-btn.restore { color: var(--green); border-color: rgba(68,204,136,0.24); }
+  .item-del-btn.restore:hover { background: rgba(68,204,136,0.1); color: var(--green); }
+  .item-del-btn.remove { color: var(--red); border-color: rgba(255,68,85,0.24); }
+  .item-del-btn.remove:hover { background: rgba(255,68,85,0.1); color: var(--red); }
+  .item-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  .line-items-summary {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+  }
+  .add-item-row {
+    display: flex; gap: 6px; margin-top: 8px; align-items: center;
+  }
+  .add-item-row input {
+    flex: 1; background: var(--bg2); border: 1px solid var(--border2);
+    color: var(--text); font-family: var(--sans); font-size: 12px;
+    padding: 5px 8px; border-radius: 3px; outline: none;
+  }
+  .add-item-row input:focus { border-color: var(--accent); }
+  .add-item-row input.w-num { width: 70px; flex: none; }
+  .add-item-btn {
+    background: var(--bg3); border: 1px solid var(--border2);
+    color: var(--text2); font-family: var(--mono); font-size: 11px;
+    padding: 5px 10px; border-radius: 3px; cursor: pointer; white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .add-item-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .subtotal-block {
+    margin-top: 10px; border-top: 1px solid var(--border2); padding-top: 8px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .subtotal-row {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .subtotal-label { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+  .subtotal-val { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+  .subtotal-val.total { font-family: var(--display); font-size: 18px; color: var(--accent); letter-spacing: 1px; }
+  .subtotal-val input {
+    background: transparent; border: none; border-bottom: 1px solid var(--border2);
+    color: var(--text2); font-family: var(--mono); font-size: 11px;
+    width: 70px; text-align: right; outline: none; padding: 1px 2px;
+  }
+  .subtotal-val input:focus { border-bottom-color: var(--accent); }
+  .image-preview-modal {
+    width: min(92vw, 1100px);
+    max-width: 92vw;
+    padding: 18px;
+  }
+  .image-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .image-preview-head .modal-title { margin-bottom: 0; }
+  .image-preview-stage {
+    background: #050505;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .image-preview-stage img {
+    display: block;
+    width: 100%;
+    max-height: 82vh;
+    object-fit: contain;
+    margin: 0 auto;
+    background: #050505;
+  }
+</style>
+</head>
+<body>
+
+<!-- API KEY SETUP -->
+<div class="api-setup" id="apiSetup">
+  <div class="api-card">
+    <h1>RECEIPT LOG</h1>
+    <p>出差消费记录 · AI-Powered<br>使用 Azure OpenAI / GPT 模型解析收据图片</p>
+    <div class="form-row">
+      <label>Azure OpenAI Endpoint</label>
+      <input type="text" class="form-input" id="apiEndpointInput" placeholder="https://YOUR-RESOURCE.openai.azure.com" autocomplete="off">
+    </div>
+    <div class="api-grid">
+      <div class="form-row">
+        <label>Azure API Key</label>
+        <input type="password" class="form-input" id="apiKeyInput" placeholder="Azure API Key" autocomplete="off">
+      </div>
+      <div class="form-row">
+        <label>Deployment / Model</label>
+        <select class="form-input" id="modelPresetInput" onchange="handleModelPresetChange()">
+          <option value="gpt-5.4" selected>gpt-5.4</option>
+          <option value="gpt-5.4-mini">gpt-5.4-mini</option>
+          <option value="gpt-5-mini">gpt-5-mini</option>
+          <option value="model-router">model-router</option>
+          <option value="custom">自定义 deployment</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row" id="customModelRow">
+      <label>自定义 Deployment Name</label>
+      <input type="text" class="form-input" id="customModelInput" placeholder="留空则默认使用上方 gpt-5.4；若部署名不同，再填写" autocomplete="off">
+    </div>
+    <div class="api-note">
+      Azure OpenAI 的 `model` 参数通常填写 deployment name。<br>
+      下方 Deployment Name 会优先于上方下拉框；如果留空，就使用上方选择的默认值。<br>
+      如果你的部署名就叫 `gpt-5.4`，可以什么都不填。
+    </div>
+    <p class="api-hint">配置仅保存在本地浏览器，不会上传。若浏览器直开 `file://` 时遇到跨域限制，改用本地静态服务器打开即可。</p>
+    <div style="margin-top:20px;display:flex;gap:10px;">
+      <button class="btn btn-primary" onclick="saveAzureConfig()" style="flex:1">开始使用 →</button>
+      <button class="btn btn-ghost" onclick="skipAzureConfig()">暂时跳过</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MODAL: Manual Add -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-title">ADD RECEIPT</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>商家名称 *</label>
+        <input type="text" class="form-input" id="f_merchant" placeholder="Starbucks">
+      </div>
+      <div class="form-row">
+        <label>金额 (USD) *</label>
+        <input type="number" class="form-input" id="f_amount" placeholder="12.50" step="0.01">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>日期</label>
+        <input type="date" class="form-input" id="f_date">
+      </div>
+      <div class="form-row">
+        <label>分类</label>
+        <select class="form-input" id="f_category">
+          <option>餐饮</option><option>交通</option><option>住宿</option>
+          <option>购物</option><option>娱乐</option><option>医疗</option><option>其他</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>消费明细</label>
+      <input type="text" class="form-input" id="f_items" placeholder="Latte x2, Sandwich x1">
+    </div>
+    <div class="form-row">
+      <label>支付方式</label>
+      <input type="text" class="form-input" id="f_payment" placeholder="Visa / Cash / Alipay">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="submitManual()">添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Watcher -->
+<div class="modal-overlay" id="watcherModal">
+  <div class="modal">
+    <div class="modal-title">WATCH FOLDER</div>
+    <div class="form-row">
+      <label>收据文件夹绝对路径</label>
+      <input type="text" class="form-input" id="watcherFolderInput" placeholder="/Users/ericwang/Downloads/receipts">
+    </div>
+    <div class="modal-actions" style="margin-top:0;justify-content:flex-start">
+      <button class="btn btn-ghost" onclick="pickWatcherFolder()">选择目录</button>
+    </div>
+    <div class="form-row">
+      <label>说明</label>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text3);line-height:1.8">
+        开启后会监听该文件夹中的新图片文件。<br>
+        已经在列表中的 source path 不会重复识别；疑似重复的 receipt 会高亮提示。
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeWatcherModal()">取消</button>
+      <button class="btn btn-primary" onclick="confirmWatcherStart()">开始监听</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Export -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal">
+    <div class="modal-title">EXPORT RECEIPTS</div>
+    <div class="form-row">
+      <label>导出范围</label>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text3);line-height:1.8">
+        导出当前页面筛选和搜索结果中的收据。<br>
+        仅导出未被排除的 line items。
+      </div>
+    </div>
+    <div class="form-row">
+      <label>导出格式</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="btn btn-ghost" style="width:100%;padding:14px 12px" onclick="exportVisible('md')">导出 MD</button>
+        <button class="btn btn-primary" style="width:100%;padding:14px 12px" onclick="exportVisible('html')">导出 HTML</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>说明</label>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text3);line-height:1.8">
+        `MD` 适合归档和文本分享。<br>
+        `HTML` 会生成带样式的独立报告，支持商家/分类/明细搜索、排序和展开 line items。
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeExportModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Image Preview -->
+<div class="modal-overlay" id="imagePreviewModal" onclick="if(event.target===this) closeImagePreview()">
+  <div class="modal image-preview-modal">
+    <div class="image-preview-head">
+      <div class="modal-title">RECEIPT IMAGE</div>
+      <button class="panel-close" onclick="closeImagePreview()">×</button>
+    </div>
+    <div class="image-preview-stage">
+      <img id="imagePreviewImg" alt="receipt preview">
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="logo">RECEIPT<span class="logo-dot">·</span>LOG</div>
+  <div class="trip-badge">US Business Trip</div>
+  <div class="header-actions">
+    <div class="view-tabs">
+      <button class="tab-btn active" id="tabTable" onclick="switchView('table')">记录</button>
+      <button class="tab-btn" id="tabStats" onclick="switchView('stats')">统计</button>
+    </div>
+    <button class="btn btn-ghost" onclick="openAzureConfig()">Azure 配置</button>
+    <button class="btn btn-ghost" onclick="openExportModal()">导出</button>
+    <button class="btn btn-ghost" id="folderImportBtn" onclick="openFolderImport()" disabled>导入文件夹</button>
+    <button class="btn btn-ghost" id="watcherBtn" onclick="toggleWatcher()" disabled>开启监听</button>
+    <button class="btn btn-ghost" id="watcherReconnectBtn" onclick="reconnectWatcher(true)" disabled>重连 Watcher</button>
+    <button class="btn btn-ghost" onclick="openModal()">＋ 手动添加</button>
+    <button class="btn btn-primary" id="uploadBtn" onclick="document.getElementById('fileInput').click()" disabled>⬆ 上传收据</button>
+    <input type="file" id="fileInput" accept="image/*" multiple style="display:none" onchange="handleFiles(this)">
+    <input type="file" id="folderInput" accept="image/*" multiple webkitdirectory directory style="display:none" onchange="handleFolderFiles(this)">
+  </div>
+</header>
+
+<!-- BODY -->
+<div class="body">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <button class="edge-toggle sidebar-toggle" id="sidebarToggle" onclick="toggleSidebarWidth()" title="展开/收起左侧栏">›</button>
+    <div class="stat-block">
+      <div class="stat-lbl">Total Spent (USD)</div>
+      <div class="stat-num" id="statTotal">$0.00</div>
+      <div class="stat-sub" id="statCNY">≈ ¥0 CNY</div>
+      <div class="rate-editor">
+        <div class="rate-row">
+          <span class="stat-lbl" style="margin:0">Rate</span>
+          <input class="rate-input" id="rateInput" type="number" min="0" step="0.001" value="6.840" onchange="updateExchangeRate(this.value)">
+          <button class="rate-btn" onclick="fetchLiveExchangeRate()" title="获取实时 USD/CNY 参考汇率">实时获取</button>
+        </div>
+        <select class="mini-sel" id="taxTipModeSel" onchange="updateTaxTipMode(this.value)">
+          <option value="proportional">排除后 Tax/Tip 按比例减少</option>
+          <option value="fixed">排除后 Tax/Tip 保持不变</option>
+        </select>
+        <div class="rate-meta">参考汇率，可手动修改。所有人民币换算会实时更新。</div>
+      </div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-lbl">Receipts</div>
+      <div class="stat-num green" id="statCount">0</div>
+      <div class="stat-sub" id="statAvg">No data yet</div>
+    </div>
+
+    <div>
+      <div class="section-hd">Categories</div>
+      <div class="cat-filter" id="catFilter"></div>
+    </div>
+
+    <div>
+      <div class="section-hd">Spending Chart</div>
+      <div class="chart-wrap">
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+
+    <div style="margin-top:auto; padding-top:12px; border-top:1px solid var(--border);">
+      <button class="btn btn-danger" style="width:100%;font-size:10px" onclick="clearAll()">清除所有记录</button>
+      <div style="font-family:var(--mono);font-size:9px;color:var(--text3);text-align:center;margin-top:8px" id="apiStatus">Azure: 未设置</div>
+      <div style="font-family:var(--mono);font-size:9px;color:var(--text3);text-align:center;margin-top:4px" id="watcherStatus">Watcher: 未连接</div>
+      <div style="text-align:center;margin-top:4px">
+        <a href="#" onclick="resetAzureConfig(); return false;" style="font-family:var(--mono);font-size:9px;color:var(--text3)">更改 Azure 配置</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+    <!-- TOOLBAR -->
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" class="search-input" id="searchInput" placeholder="搜索商家、分类、明细..." oninput="renderTable()">
+      </div>
+      <select class="sel" id="sortSel" onchange="renderTable()">
+        <option value="date_desc">日期 ↓</option>
+        <option value="date_asc">日期 ↑</option>
+        <option value="amount_desc">金额 ↓</option>
+        <option value="amount_asc">金额 ↑</option>
+        <option value="merchant_asc">商家 A→Z</option>
+        <option value="merchant_desc">商家 Z→A</option>
+        <option value="category_asc">分类 A→Z</option>
+        <option value="category_desc">分类 Z→A</option>
+      </select>
+      <span class="count-info" id="countInfo">0 records</span>
+    </div>
+
+    <!-- LOADING -->
+    <div class="progress-line" id="progressLine" style="display:none">
+      <div class="progress-fill"></div>
+      <div class="progress-label" id="progressLabel">处理中...</div>
+    </div>
+
+    <!-- TABLE VIEW -->
+    <div class="table-view" id="tableView">
+      <!-- DROP ZONE -->
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-zone-inner">
+          <div class="drop-icon">🧾</div>
+          <div class="drop-text">拖拽收据图片到此处上传，或 <b>点击选择文件</b> · JPG / PNG / HEIC</div>
+        </div>
+      </div>
+
+      <!-- TABLE -->
+      <div class="table-container" id="tableContainer">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-emoji">📑</div>
+          <div class="empty-text">暂无消费记录<br>上传收据图片，AI 将自动提取信息</div>
+        </div>
+        <table id="receiptTable" style="display:none">
+          <thead>
+            <tr>
+              <th style="width:48px"></th>
+              <th class="sortable" onclick="setSort('merchant')">商家</th>
+              <th class="sortable" onclick="setSort('date')">日期</th>
+              <th class="sortable" onclick="setSort('amount')">金额</th>
+              <th class="sortable" onclick="setSort('category')">分类</th>
+              <th>明细</th>
+              <th>支付</th>
+              <th style="width:40px"></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STATS VIEW -->
+    <div class="stats-view" id="statsView">
+      <!-- filled by JS -->
+    </div>
+  </main>
+
+  <!-- DETAIL PANEL -->
+  <aside class="detail-panel hidden" id="detailPanel">
+    <button class="edge-toggle detail-toggle" id="detailToggle" onclick="toggleDetailWidth()" title="展开/收起右侧详情">‹</button>
+    <div class="detail-header">
+      <span class="detail-title">Receipt Detail</span>
+      <div class="panel-actions">
+        <button class="panel-expand" id="detailExpandBtn" onclick="toggleDetailWidth()" title="展开/收起详情面板">⇆</button>
+        <button class="panel-close" onclick="closeDetail()">×</button>
+      </div>
+    </div>
+    <div id="detailContent"></div>
+  </aside>
+</div>
+
+<script>
+// ─── Safe Storage ─────────────────────────────────────────────────────────────
+function createSafeStorage() {
+  const memory = {};
+  try {
+    const testKey = '__receipt_tracker_storage_test__';
+    window.localStorage.setItem(testKey, '1');
+    window.localStorage.removeItem(testKey);
+    return {
+      type: 'localStorage',
+      getItem(key) { return window.localStorage.getItem(key); },
+      setItem(key, value) { window.localStorage.setItem(key, value); },
+      removeItem(key) { window.localStorage.removeItem(key); }
+    };
+  } catch {
+    return {
+      type: 'memory',
+      getItem(key) { return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null; },
+      setItem(key, value) { memory[key] = String(value); },
+      removeItem(key) { delete memory[key]; }
+    };
+  }
+}
+
+// ─── State ───────────────────────────────────────────────────────────────────
+var storage = createSafeStorage();
+var receipts = JSON.parse(storage.getItem('receipts_v2') || '[]');
+var selectedId = null;
+var filterCat = '全部';
+var editingField = null;
+var sidebarWide = JSON.parse(storage.getItem('receipt_tracker_sidebar_wide') || 'false');
+var detailWide = JSON.parse(storage.getItem('receipt_tracker_detail_wide') || 'false');
+var exchangeRate = parseFloat(storage.getItem('receipt_tracker_exchange_rate') || '6.84') || 6.84;
+var taxTipMode = storage.getItem('receipt_tracker_tax_tip_mode') || 'proportional';
+var watcherFolder = storage.getItem('receipt_tracker_watch_folder') || '';
+var watcherEnabled = false;
+var watcherBusy = false;
+var watcherTimer = null;
+var progressJobs = 0;
+var progressDone = 0;
+var progressTotal = 0;
+var progressMode = '';
+const AZURE_CONFIG_KEY = 'receipt_tracker_azure_openai_v1';
+const DEFAULT_AZURE_CONFIG = { endpoint: '', apiKey: '', modelPreset: 'gpt-5.4', customModel: '' };
+const WATCHER_BASE_URL = 'http://127.0.0.1:43827';
+var azureConfig = loadAzureConfig();
+var donutChart = null;
+receipts = hydrateReceipts(receipts);
+
+const CATS = ['餐饮','交通','住宿','购物','娱乐','医疗','其他'];
+const CAT_COLORS = {
+  餐饮:'#FF6B35', 交通:'#4EC9C0', 住宿:'#5BA3D9', 购物:'#7EC8A0',
+  娱乐:'#F4C842', 医疗:'#C88FD4', 其他:'#777'
+};
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+function init() {
+  showProgress(false, true);
+  setProgressStatus('', 0, 0);
+  loadAzureConfigToForm();
+  handleModelPresetChange();
+  syncAzureUI();
+  syncPanelWidths();
+  document.getElementById('rateInput').value = exchangeRate.toFixed(3);
+  document.getElementById('taxTipModeSel').value = taxTipMode;
+  if (storage.type !== 'localStorage') {
+    showToast('当前浏览器不允许 localStorage，已自动切换为临时会话存储', true);
+  }
+  checkWatcherStatus();
+
+  // Set today's date in modal
+  document.getElementById('f_date').value = new Date().toISOString().split('T')[0];
+
+  // Drag and drop
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('over');
+    handleFileList(e.dataTransfer.files);
+  });
+
+  // Body drag/drop
+  document.body.addEventListener('dragover', e => e.preventDefault());
+  document.body.addEventListener('drop', e => {
+    e.preventDefault();
+    if (e.dataTransfer.files.length) handleFileList(e.dataTransfer.files);
+  });
+
+  renderAll();
+}
+
+// ─── Azure OpenAI Config ──────────────────────────────────────────────────────
+function saveAzureConfig() {
+  try {
+    const endpoint = normalizeAzureEndpoint(document.getElementById('apiEndpointInput').value);
+    const apiKey = document.getElementById('apiKeyInput').value.trim();
+    const modelPreset = document.getElementById('modelPresetInput').value || 'gpt-5.4';
+    const customModel = document.getElementById('customModelInput').value.trim();
+    const selectedModel = customModel || modelPreset || 'gpt-5.4';
+
+    if (!endpoint.startsWith('https://')) { showToast('请输入有效的 Azure Endpoint（需以 https:// 开头）', true); return; }
+    if (!apiKey) { showToast('请输入 Azure API Key', true); return; }
+    if (!selectedModel) { showToast('请输入有效的 deployment / model', true); return; }
+
+    azureConfig = {
+      endpoint,
+      apiKey,
+      modelPreset,
+      customModel
+    };
+    storage.setItem(AZURE_CONFIG_KEY, JSON.stringify(azureConfig));
+    loadAzureConfigToForm();
+    handleModelPresetChange();
+    syncAzureUI();
+    showToast('Azure OpenAI 配置已保存');
+  } catch (err) {
+    console.error('saveAzureConfig failed', err);
+    showToast(`配置保存失败：${err.message || err}`, true);
+  }
+}
+function skipAzureConfig() {
+  document.getElementById('apiSetup').style.display = 'none';
+  document.getElementById('uploadBtn').disabled = true;
+  showToast('跳过 Azure 配置，上传功能不可用', true);
+}
+function openAzureConfig() {
+  loadAzureConfigToForm();
+  handleModelPresetChange();
+  document.getElementById('apiSetup').style.display = 'flex';
+}
+function resetAzureConfig() {
+  storage.removeItem(AZURE_CONFIG_KEY);
+  azureConfig = { ...DEFAULT_AZURE_CONFIG };
+  loadAzureConfigToForm();
+  handleModelPresetChange();
+  document.getElementById('apiSetup').style.display = 'flex';
+  document.getElementById('uploadBtn').disabled = true;
+  document.getElementById('apiStatus').textContent = 'Azure: 未设置';
+}
+
+// ─── File Handling ────────────────────────────────────────────────────────────
+function handleFiles(input) { handleFileList(input.files); input.value = ''; }
+function handleFolderFiles(input) { handleFileList(input.files, true); input.value = ''; }
+
+async function openFolderImport() {
+  if (!isAzureConfigReady()) {
+    document.getElementById('apiSetup').style.display = 'flex';
+    showToast('请先配置 Azure OpenAI', true);
+    return;
+  }
+  try {
+    const picked = await watcherRequest('/watch/pick-folder', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    if (!picked.folderPath) {
+      showToast('已取消选择文件夹', true);
+      return;
+    }
+    const result = await watcherRequest('/watch/import-folder', {
+      method: 'POST',
+      body: JSON.stringify({
+        folderPath: picked.folderPath,
+        knownSources: getKnownSourcePaths()
+      })
+    });
+    const items = result.items || [];
+    if (!items.length) {
+      const skipped = Number(result.skippedCount) || 0;
+      showToast(skipped ? `该目录没有新的图片文件，已跳过 ${skipped} 个非图片文件` : '该目录没有新的图片文件', true);
+      return;
+    }
+    showToast(`开始批量导入 ${items.length} 张收据...`);
+    setProgressStatus('导入进度', 0, items.length);
+    let completed = 0;
+    try {
+      for (const item of items) {
+        await processImportedPayload({
+          dataUrl: item.data_url,
+          mediaType: item.media_type,
+          fileName: item.file_name,
+          sourcePath: item.source_path,
+          fileHash: item.file_hash
+        });
+        completed += 1;
+        setProgressStatus('导入进度', completed, items.length);
+      }
+    } finally {
+      showProgress(false, true);
+      setProgressStatus('', 0, 0);
+    }
+    const skipped = Number(result.skippedCount) || 0;
+    showToast(`批量导入完成：${items.length} 张收据${skipped ? `，跳过 ${skipped} 个非图片文件` : ''}`);
+  } catch (err) {
+    document.getElementById('folderInput').click();
+    showToast(`已回退到浏览器文件夹上传：${err.message || err}`, true);
+  }
+}
+
+async function handleFileList(files, isFolderImport = false) {
+  if (!isAzureConfigReady()) {
+    document.getElementById('apiSetup').style.display = 'flex';
+    showToast('请先配置 Azure OpenAI', true);
+    return;
+  }
+  const imgs = Array.from(files)
+    .filter(f => f.type.startsWith('image/'))
+    .filter(f => {
+      const sourceKey = buildSourceKey(f);
+      return !receipts.some(r => r.source_key && r.source_key === sourceKey);
+    });
+  if (!imgs.length) return;
+  const progressName = isFolderImport ? '导入进度' : '识别进度';
+  let completed = 0;
+  if (isFolderImport) {
+    imgs.sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name));
+    showToast(`开始批量导入 ${imgs.length} 张收据...`);
+  }
+  try {
+    setProgressStatus(progressName, 0, imgs.length);
+    for (const f of imgs) {
+      await processImage(f);
+      completed += 1;
+      setProgressStatus(progressName, completed, imgs.length);
+      await delay(150);
+    }
+  } finally {
+    showProgress(false, true);
+    setProgressStatus('', 0, 0);
+  }
+  if (isFolderImport) showToast(`批量导入完成：${imgs.length} 张收据`);
+}
+
+async function processImage(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      await processImportedPayload({
+        dataUrl: e.target.result,
+        mediaType: file.type,
+        fileName: file.name,
+        sourceKey: buildSourceKey(file)
+      });
+      resolve();
+    };
+    reader.onerror = () => resolve();
+    reader.readAsDataURL(file);
+  });
+}
+
+async function processImportedPayload({ dataUrl, mediaType, fileName = '', sourcePath = '', fileHash = '', sourceKey = '' }) {
+  if (sourcePath && receipts.some(r => r.source_path === sourcePath)) return false;
+  if (sourceKey && receipts.some(r => r.source_key === sourceKey)) return false;
+  showProgress(true);
+  const base64 = dataUrl.split(',')[1];
+  let receipt = {
+    id: Date.now() + Math.random(),
+    merchant: (fileName || sourcePath || 'receipt').replace(/\.[^.]+$/, '').split('/').pop(),
+    date: new Date().toISOString().split('T')[0],
+    receipt_time: '',
+    line_items_valid: true,
+    parse_warning: '',
+    amount_usd: 0, subtotal_usd: 0, tax_usd: 0, tip_usd: 0,
+    base_tax_usd: 0, base_tip_usd: 0,
+    category: '其他', items: '', payment_method: '',
+    line_items: [],
+    image: sourcePath ? pathToFileUrl(sourcePath) : dataUrl, note: '', created_at: new Date().toISOString(),
+    source_path: sourcePath || '',
+    file_hash: fileHash || '',
+    source_key: sourceKey || sourcePath || ''
+  };
+  try {
+    const parsed = await callAzureOpenAIVision(base64, mediaType);
+    receipt.merchant = parsed.merchant || receipt.merchant;
+    receipt.date = parsed.date || receipt.date;
+    receipt.receipt_time = normalizeReceiptTime(parsed.time || parsed.receipt_time || '');
+    receipt.amount_usd = parseFloat(parsed.total_usd) || 0;
+    receipt.subtotal_usd = parseFloat(parsed.subtotal_usd) || receipt.amount_usd;
+    receipt.tax_usd = parseFloat(parsed.tax_usd) || 0;
+    receipt.tip_usd = parseFloat(parsed.tip_usd) || 0;
+    receipt.base_tax_usd = receipt.tax_usd;
+    receipt.base_tip_usd = receipt.tip_usd;
+    receipt.category = CATS.includes(parsed.category) ? parsed.category : '其他';
+    receipt.line_items = (parsed.line_items || []).map((it, i) => ({
+      id: i + '-' + Date.now(), name: it.name || '', qty: it.qty || 1,
+      unit_price: parseFloat(it.unit_price) || 0,
+      amount: parseFloat(it.amount) || 0,
+      excluded: false,
+      is_manual: false
+    }));
+    receipt = syncReceiptTotals(receipt);
+    receipt.payment_method = parsed.payment_method || '';
+    const parsePrefix = receipt.line_items_valid ? '✓ 已解析' : '⚠ 校验异常';
+    const parseSuffix = receipt.parse_warning ? ` · ${receipt.parse_warning}` : '';
+    showToast(`${parsePrefix}：${receipt.merchant} $${receipt.amount_usd.toFixed(2)}，共 ${receipt.line_items.length} 项${parseSuffix}`, !receipt.line_items_valid);
+  } catch (err) {
+    receipt.line_items = [];
+    receipt.items = '解析失败，请手动编辑';
+    receipt.line_items_valid = false;
+    receipt.parse_warning = `AI 返回异常：${err.message || err}`;
+    showToast('AI 解析失败，已添加空记录', true);
+  } finally {
+    receipts.unshift(receipt);
+    save();
+    renderAll();
+    showProgress(false);
+  }
+  return true;
+}
+
+async function callAzureOpenAIVision(base64, mediaType) {
+  const model = resolveAzureModel();
+  const endpoint = normalizeAzureEndpoint(azureConfig.endpoint);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    const res = await fetch(`${endpoint}/openai/v1/responses`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', 'api-key': azureConfig.apiKey },
+      body: JSON.stringify({
+        model,
+        max_output_tokens: 1500,
+        input: [{
+          role: 'user',
+          content: [
+            { type: 'input_text', text: `仔细分析这张收据/小票，提取所有信息，只返回JSON不含其他文字：
+{
+  "merchant": "商家名称",
+  "date": "YYYY-MM-DD（不确定就用今天）",
+  "time": "HH:MM（24小时制，没有就留空字符串）",
+  "total_usd": 收据总金额数字,
+  "subtotal_usd": 小计金额数字（税前，没有则等于total）,
+  "tax_usd": 税额数字（没有则0）,
+  "tip_usd": 小费金额数字（没有则0）,
+  "category": "餐饮/交通/住宿/购物/娱乐/医疗/其他之一",
+  "payment_method": "支付方式",
+  "line_items": [
+    {"name": "商品/服务名称", "qty": 数量, "unit_price": 单价, "amount": 小计金额},
+    ...每个item都要列出
+  ]
+}
+line_items尽量详细，但有一个关键规则：
+1. 如果某个商品行的 Amount 已经是折扣后的净额，就不要再单独输出一条负数折扣重复扣减。
+2. 像 “BUY 1 GET 1 75% OFF” / “50% OFF MARKDOWNS” / “discount” / 括号里的金额，通常是解释折扣来源；如果该折扣已经体现在商品行最终 Amount 中，就不要再把它作为独立负 line item。
+3. line_items 的金额合计应尽量接近 subtotal_usd。
+如果看不清某项金额，尽量估算。没有明细就返回空数组[]。` },
+            { type: 'input_image', image_url: `data:${mediaType};base64,${base64}` }
+          ]
+        }]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error?.message || `HTTP ${res.status}`);
+    const text = extractResponseText(data);
+    return JSON.parse(text.replace(/```json|```/g, '').trim());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchLiveExchangeRate() {
+  try {
+    showToast('正在获取实时 USD/CNY 汇率...');
+    const candidates = [
+      'https://api.frankfurter.app/latest?from=USD&to=CNY',
+      'https://open.er-api.com/v6/latest/USD'
+    ];
+    let rate = null;
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data?.rates?.CNY) {
+          rate = Number(data.rates.CNY);
+          break;
+        }
+      } catch {
+        // try next provider
+      }
+    }
+    if (!rate || !Number.isFinite(rate)) throw new Error('暂时无法获取实时汇率');
+    exchangeRate = Number(rate.toFixed(3));
+    storage.setItem('receipt_tracker_exchange_rate', String(exchangeRate));
+    renderAll();
+    showToast(`已更新实时汇率 USD/CNY = ${exchangeRate.toFixed(3)}`);
+  } catch (err) {
+    showToast(`获取实时汇率失败：${err.message || err}`, true);
+  }
+}
+
+async function watcherRequest(path, options = {}) {
+  const res = await fetch(`${WATCHER_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    }
+  });
+  if (!res.ok) throw new Error(`Watcher HTTP ${res.status}`);
+  return res.json();
+}
+
+function getKnownSourcePaths() {
+  return receipts.map(r => r.source_path).filter(Boolean);
+}
+
+function buildSourceKey(file) {
+  const rel = file.webkitRelativePath || file.name || '';
+  return `browser:${rel}:${file.size || 0}:${file.lastModified || 0}`;
+}
+
+function pathToFileUrl(filePath) {
+  const raw = String(filePath || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('file://')) return raw;
+  return 'file://' + encodeURI(raw).replace(/\?/g, '%3F').replace(/#/g, '%23');
+}
+
+function watcherFileUrl(filePath) {
+  const raw = String(filePath || '').trim();
+  if (!raw) return '';
+  return `${WATCHER_BASE_URL}/watch/file?path=${encodeURIComponent(raw)}`;
+}
+
+function resolveReceiptImageSrc(receipt) {
+  if (!receipt) return '';
+  if (receipt.source_path) {
+    if (window.location.protocol === 'file:') return pathToFileUrl(receipt.source_path);
+    return watcherFileUrl(receipt.source_path);
+  }
+  return receipt.image || '';
+}
+
+function getReceiptSearchText(receipt) {
+  const lineItemText = (receipt.line_items || []).map(item => item.name || '').join(' ');
+  return [
+    receipt.merchant || '',
+    receipt.category || '',
+    receipt.items || '',
+    receipt.payment_method || '',
+    lineItemText
+  ].join(' ').toLowerCase();
+}
+
+function updateWatcherUI(active, statusText) {
+  const btn = document.getElementById('watcherBtn');
+  const statusEl = document.getElementById('watcherStatus');
+  watcherEnabled = !!active;
+  if (btn) btn.textContent = watcherEnabled ? '停止监听' : '开启监听';
+  if (statusEl) statusEl.textContent = statusText || (watcherEnabled ? 'Watcher: 监听中' : 'Watcher: 未连接');
+}
+
+async function syncWatcherKnownSources() {
+  try {
+    await watcherRequest('/watch/sync-known', {
+      method: 'POST',
+      body: JSON.stringify({ knownSources: getKnownSourcePaths() })
+    });
+  } catch {
+    // Local watcher may be stopped; ignore sync failures here.
+  }
+}
+
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function checkWatcherStatus() {
+  try {
+    const status = await watcherRequest('/watch/status');
+    watcherFolder = status.folderPath || watcherFolder || '';
+    if (watcherFolder) storage.setItem('receipt_tracker_watch_folder', watcherFolder);
+    updateWatcherUI(status.active, status.active
+      ? `Watcher: 监听中 · ${status.pendingCount || 0} 待处理`
+      : (watcherFolder ? 'Watcher: 已连接 · 可重连' : 'Watcher: 已连接'));
+    if (status.active && !watcherTimer) {
+      watcherTimer = setInterval(pollWatcherPending, 3000);
+      pollWatcherPending();
+    }
+  } catch {
+    updateWatcherUI(false, watcherFolder ? 'Watcher: 未连接 · 可重连' : 'Watcher: 未启动');
+  }
+}
+
+async function toggleWatcher() {
+  if (!isAzureConfigReady()) {
+    showToast('请先配置 Azure OpenAI', true);
+    return;
+  }
+  try {
+    if (watcherEnabled) {
+      await watcherRequest('/watch/stop', { method: 'POST', body: JSON.stringify({}) });
+      clearInterval(watcherTimer);
+      watcherTimer = null;
+      updateWatcherUI(false, watcherFolder ? 'Watcher: 已停止 · 可重连' : 'Watcher: 已停止');
+      showToast('文件夹监听已停止');
+      return;
+    }
+    openWatcherModal();
+  } catch (err) {
+    showToast(`监听服务不可用，请先启动本地服务：${err.message || err}`, true);
+  }
+}
+
+function openWatcherModal() {
+  document.getElementById('watcherFolderInput').value = watcherFolder || '/Users/ericwang/Downloads';
+  document.getElementById('watcherModal').classList.add('open');
+  document.getElementById('watcherFolderInput').focus();
+}
+
+function closeWatcherModal() {
+  document.getElementById('watcherModal').classList.remove('open');
+}
+
+async function pickWatcherFolder() {
+  try {
+    const result = await watcherRequest('/watch/pick-folder', { method: 'POST', body: JSON.stringify({}) });
+    if (result.folderPath) {
+      document.getElementById('watcherFolderInput').value = result.folderPath;
+      watcherFolder = result.folderPath;
+    }
+  } catch (err) {
+    showToast(`当前环境无法原生选目录，请手动填写：${err.message || err}`, true);
+  }
+}
+
+async function confirmWatcherStart() {
+  const folderPath = document.getElementById('watcherFolderInput').value.trim();
+  if (!folderPath) {
+    showToast('请输入要监听的文件夹路径', true);
+    return;
+  }
+  try {
+    const status = await watcherRequest('/watch/start', {
+      method: 'POST',
+      body: JSON.stringify({
+        folderPath,
+        knownSources: getKnownSourcePaths()
+      })
+    });
+    watcherFolder = folderPath;
+    storage.setItem('receipt_tracker_watch_folder', watcherFolder);
+    updateWatcherUI(status.active, status.active
+      ? `Watcher: 监听中 · ${status.pendingCount || 0} 待处理`
+      : 'Watcher: 已连接');
+    if (status.active && !watcherTimer) watcherTimer = setInterval(pollWatcherPending, 3000);
+    closeWatcherModal();
+    pollWatcherPending();
+    showToast(`已开启监听：${folderPath}`);
+  } catch (err) {
+    showToast(`开启监听失败：${err.message || err}`, true);
+  }
+}
+
+async function reconnectWatcher(manual = false) {
+  if (!isAzureConfigReady()) {
+    showToast('请先配置 Azure OpenAI', true);
+    return false;
+  }
+  try {
+    const status = await watcherRequest('/watch/status');
+    const folderPath = status.folderPath || watcherFolder || storage.getItem('receipt_tracker_watch_folder') || '';
+    watcherFolder = folderPath;
+    if (watcherFolder) storage.setItem('receipt_tracker_watch_folder', watcherFolder);
+    if (status.active) {
+      updateWatcherUI(true, `Watcher: 监听中 · ${status.pendingCount || 0} 待处理`);
+      if (!watcherTimer) watcherTimer = setInterval(pollWatcherPending, 3000);
+      await syncWatcherKnownSources();
+      await pollWatcherPending();
+      renderAll();
+      if (manual) showToast('Watcher 已重新连接');
+      return true;
+    }
+    if (!folderPath) {
+      if (manual) openWatcherModal();
+      return false;
+    }
+    const restarted = await watcherRequest('/watch/start', {
+      method: 'POST',
+      body: JSON.stringify({
+        folderPath,
+        knownSources: getKnownSourcePaths()
+      })
+    });
+    updateWatcherUI(restarted.active, restarted.active
+      ? `Watcher: 监听中 · ${restarted.pendingCount || 0} 待处理`
+      : 'Watcher: 已连接');
+    if (restarted.active && !watcherTimer) watcherTimer = setInterval(pollWatcherPending, 3000);
+    await pollWatcherPending();
+    renderAll();
+    if (manual) showToast(`Watcher 已重连：${folderPath}`);
+    return !!restarted.active;
+  } catch (err) {
+    clearInterval(watcherTimer);
+    watcherTimer = null;
+    updateWatcherUI(false, watcherFolder ? 'Watcher: 已断开 · 可重连' : 'Watcher: 未启动');
+    if (manual) showToast(`Watcher 不可用，请先启动本地服务：${err.message || err}`, true);
+    return false;
+  }
+}
+
+async function pollWatcherPending() {
+  if (!watcherEnabled || watcherBusy) return;
+  watcherBusy = true;
+  let processedCount = 0;
+  try {
+    const result = await watcherRequest('/watch/pending');
+    const items = result.items || [];
+    if (items.length) setProgressStatus('监听导入', 0, items.length);
+    for (const item of items) {
+      if (item.source_path && receipts.some(r => r.source_path === item.source_path)) {
+        await watcherRequest('/watch/ack', {
+          method: 'POST',
+          body: JSON.stringify({ paths: [item.source_path] })
+        });
+        processedCount += 1;
+        setProgressStatus('监听导入', processedCount, items.length);
+        continue;
+      }
+      const imported = await processImportedPayload({
+        dataUrl: item.data_url,
+        mediaType: item.media_type,
+        fileName: item.file_name,
+        sourcePath: item.source_path,
+        fileHash: item.file_hash
+      });
+      if (imported !== false && item.source_path) {
+        await watcherRequest('/watch/ack', {
+          method: 'POST',
+          body: JSON.stringify({ paths: [item.source_path] })
+        });
+      }
+      processedCount += 1;
+      setProgressStatus('监听导入', processedCount, items.length);
+    }
+    if (!items.length) {
+      showProgress(false, true);
+      setProgressStatus('', 0, 0);
+    }
+    updateWatcherUI(true, `Watcher: 监听中 · ${items.length ? '刚处理 ' + items.length + ' 个' : '等待新文件'}`);
+  } catch (err) {
+    console.error(err);
+    if (!processedCount) {
+      showProgress(false, true);
+      setProgressStatus('', 0, 0);
+    }
+    clearInterval(watcherTimer);
+    watcherTimer = null;
+    updateWatcherUI(false, watcherFolder ? 'Watcher: 连接异常 · 可重连' : 'Watcher: 连接异常');
+  } finally {
+    watcherBusy = false;
+    if (processedCount) {
+      showProgress(false, true);
+      setProgressStatus('', 0, 0);
+    }
+  }
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function renderAll() {
+  renderSidebar();
+  renderTable();
+  renderStats();
+  if (selectedId) openDetail(selectedId);
+}
+
+function renderSidebar() {
+  const total = receipts.reduce((s, r) => s + r.amount_usd, 0);
+  document.getElementById('statTotal').textContent = '$' + total.toFixed(2);
+  document.getElementById('statCNY').textContent = '≈ ¥' + (total * exchangeRate).toFixed(0) + ' CNY';
+  document.getElementById('statCount').textContent = receipts.length;
+  document.getElementById('statAvg').textContent = receipts.length
+    ? 'Avg $' + (total / receipts.length).toFixed(2) + ' / receipt'
+    : 'No data yet';
+  document.getElementById('rateInput').value = exchangeRate.toFixed(3);
+  document.getElementById('taxTipModeSel').value = taxTipMode;
+
+  // Category filter
+  const bycat = {};
+  receipts.forEach(r => {
+    bycat[r.category] = (bycat[r.category] || { count: 0, total: 0 });
+    bycat[r.category].count++;
+    bycat[r.category].total += r.amount_usd;
+  });
+  const cf = document.getElementById('catFilter');
+  cf.innerHTML = `<div class="cat-row ${filterCat==='全部'?'active':''}" onclick="setCat('全部')">
+    <div class="cat-dot" style="background:#f0e040"></div>
+    <span class="cat-name">全部</span>
+    <span class="cat-meta">${receipts.length} · $${total.toFixed(0)}</span>
+  </div>` + CATS.filter(c => bycat[c]).map(c => `
+    <div class="cat-row ${filterCat===c?'active':''}" onclick="setCat('${c}')">
+      <div class="cat-dot" style="background:${CAT_COLORS[c]}"></div>
+      <span class="cat-name">${c}</span>
+      <span class="cat-meta">${bycat[c].count} · $${bycat[c].total.toFixed(0)}</span>
+    </div>`).join('');
+
+  // Donut
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  const catData = CATS.map(c => bycat[c]?.total || 0).filter((v,i) => v > 0);
+  const catLabels = CATS.filter(c => bycat[c]?.total > 0);
+  const catColors = catLabels.map(c => CAT_COLORS[c]);
+  if (donutChart) donutChart.destroy();
+  donutChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels: catLabels, datasets: [{ data: catData, backgroundColor: catColors, borderWidth: 0, hoverOffset: 4 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => ` ${ctx.label}: $${ctx.parsed.toFixed(2)}` },
+        backgroundColor: '#1c1c1c', borderColor: '#2a2a2a', borderWidth: 1,
+        titleFont: { family: 'IBM Plex Mono' }, bodyFont: { family: 'IBM Plex Mono', size: 11 }
+      }},
+      cutout: '70%'
+    }
+  });
+}
+
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  return receipts.filter(r => {
+    if (filterCat !== '全部' && r.category !== filterCat) return false;
+    if (q && !getReceiptSearchText(r).includes(q)) return false;
+    return true;
+  });
+}
+
+function getSorted(list) {
+  const s = document.getElementById('sortSel').value;
+  return [...list].sort((a, b) => {
+    if (s === 'merchant_asc') return String(a.merchant || '').localeCompare(String(b.merchant || ''), 'zh-CN', { sensitivity: 'base' });
+    if (s === 'merchant_desc') return String(b.merchant || '').localeCompare(String(a.merchant || ''), 'zh-CN', { sensitivity: 'base' });
+    if (s === 'date_desc') return new Date(b.date) - new Date(a.date);
+    if (s === 'date_asc') return new Date(a.date) - new Date(b.date);
+    if (s === 'amount_desc') return b.amount_usd - a.amount_usd;
+    if (s === 'amount_asc') return a.amount_usd - b.amount_usd;
+    if (s === 'category_asc') {
+      const categoryDiff = String(a.category || '').localeCompare(String(b.category || ''), 'zh-CN', { sensitivity: 'base' });
+      return categoryDiff || String(a.merchant || '').localeCompare(String(b.merchant || ''), 'zh-CN', { sensitivity: 'base' });
+    }
+    if (s === 'category_desc') {
+      const categoryDiff = String(b.category || '').localeCompare(String(a.category || ''), 'zh-CN', { sensitivity: 'base' });
+      return categoryDiff || String(a.merchant || '').localeCompare(String(b.merchant || ''), 'zh-CN', { sensitivity: 'base' });
+    }
+    return 0;
+  });
+}
+
+function normalizeMerchantName(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]/g, '');
+}
+
+function normalizeReceiptTime(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const match = raw.match(/(\d{1,2})[:：](\d{2})/);
+  if (!match) return '';
+  const hours = Math.max(0, Math.min(23, parseInt(match[1], 10) || 0));
+  const minutes = Math.max(0, Math.min(59, parseInt(match[2], 10) || 0));
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+function getReceiptDateKey(receipt) {
+  return String(receipt?.date || '').trim();
+}
+
+function getReceiptTimeMinutes(receipt) {
+  const normalized = normalizeReceiptTime(receipt?.receipt_time || '');
+  if (!normalized) return null;
+  const [hours, minutes] = normalized.split(':').map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+function isSameReceiptDay(a, b) {
+  const aDate = getReceiptDateKey(a);
+  const bDate = getReceiptDateKey(b);
+  return !!aDate && !!bDate && aDate === bDate;
+}
+
+function isCloseReceiptTime(a, b, maxMinutes = 180) {
+  const aMinutes = getReceiptTimeMinutes(a);
+  const bMinutes = getReceiptTimeMinutes(b);
+  if (aMinutes == null || bMinutes == null) return false;
+  return Math.abs(aMinutes - bMinutes) <= maxMinutes;
+}
+
+function normalizeLineItemName(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/g, ' ').trim();
+}
+
+function getLineItemNames(receipt) {
+  const fromItems = (receipt.line_items || [])
+    .map(item => normalizeLineItemName(item.name))
+    .filter(Boolean);
+  if (fromItems.length) return fromItems;
+  return String(receipt.items || '')
+    .split(',')
+    .map(normalizeLineItemName)
+    .filter(Boolean);
+}
+
+function getLineItemSimilarity(a, b) {
+  const aNames = Array.from(new Set(getLineItemNames(a)));
+  const bNames = Array.from(new Set(getLineItemNames(b)));
+  if (!aNames.length || !bNames.length) return 0;
+  const aSet = new Set(aNames);
+  const bSet = new Set(bNames);
+  let overlap = 0;
+  aSet.forEach(name => {
+    if (bSet.has(name)) overlap += 1;
+  });
+  const dice = (2 * overlap) / (aSet.size + bSet.size);
+  const joinedA = aNames.join(' ');
+  const joinedB = bNames.join(' ');
+  const containsBoost = joinedA && joinedB && (joinedA.includes(joinedB) || joinedB.includes(joinedA)) ? 0.18 : 0;
+  return Math.min(1, dice + containsBoost);
+}
+
+function getDuplicateInfo(receipt) {
+  let exactCount = 0;
+  let fuzzyCount = 0;
+  receipts.forEach(other => {
+    if (!other || other.id === receipt.id) return;
+    const sameHash = receipt.file_hash && other.file_hash && receipt.file_hash === other.file_hash;
+    const sameMerchant =
+      normalizeMerchantName(receipt.merchant) &&
+      normalizeMerchantName(receipt.merchant) === normalizeMerchantName(other.merchant);
+    const amountGap = Math.abs((receipt.amount_usd || 0) - (other.amount_usd || 0));
+    const amountTolerance = Math.max(0.5, Math.max(receipt.amount_usd || 0, other.amount_usd || 0) * 0.03);
+    const lineItemSimilarity = getLineItemSimilarity(receipt, other);
+    const sameDay = isSameReceiptDay(receipt, other);
+    const bothHaveTime = getReceiptTimeMinutes(receipt) != null && getReceiptTimeMinutes(other) != null;
+    const closeTime = isCloseReceiptTime(receipt, other, 180);
+    const exactTime = isCloseReceiptTime(receipt, other, 20);
+    const sameHeuristic =
+      sameDay && (
+        (sameMerchant && amountGap < 0.01 && (!bothHaveTime || exactTime)) ||
+        (sameMerchant && amountGap <= amountTolerance && closeTime) ||
+        (sameMerchant && amountGap <= amountTolerance && !bothHaveTime && lineItemSimilarity >= 0.82) ||
+        (amountGap < 0.01 && closeTime && lineItemSimilarity >= 0.88)
+      );
+    if (sameHash) exactCount += 1;
+    else if (sameHeuristic) fuzzyCount += 1;
+  });
+  if (exactCount > 0) return { label: '重复图片', count: exactCount, exact: true };
+  if (fuzzyCount > 0) return { label: '疑似重复', count: fuzzyCount, exact: false };
+  return null;
+}
+
+function renderTable() {
+  const data = getSorted(getFiltered());
+  document.getElementById('countInfo').textContent = data.length + ' records';
+  const tbody = document.getElementById('tableBody');
+  const empty = document.getElementById('emptyState');
+  const table = document.getElementById('receiptTable');
+
+  if (!data.length) {
+    empty.style.display = 'block'; table.style.display = 'none'; return;
+  }
+  empty.style.display = 'none'; table.style.display = 'table';
+
+  tbody.innerHTML = data.map(r => {
+    const dup = getDuplicateInfo(r);
+    const imageSrc = resolveReceiptImageSrc(r);
+    const parseBadge = r.line_items && r.line_items.length && !r.line_items_valid
+      ? `<span class="dup-badge" style="border-color:rgba(255,159,67,0.24);color:#ffb259">校验异常</span>`
+      : '';
+    return `
+    <tr class="${selectedId===r.id?'selected':''} ${dup ? 'duplicate-row' : ''}" onclick="openDetail(${r.id})">
+      <td>
+        ${imageSrc
+          ? `<img src="${imageSrc}" class="thumb-img" alt="">`
+          : `<div class="thumb-placeholder">🧾</div>`}
+      </td>
+      <td class="primary" ondblclick="startEdit(event,${r.id},'merchant')">
+        <span id="cell_${r.id}_merchant">${esc(r.merchant)}</span>${dup ? `<span class="dup-badge">${dup.label}</span>` : ''}${parseBadge}
+      </td>
+      <td ondblclick="startEdit(event,${r.id},'date')">
+        <span id="cell_${r.id}_date">${r.date}</span>
+      </td>
+      <td>
+        <div class="amount-cell">$${r.amount_usd.toFixed(2)}</div>
+        <div class="cny-small">¥${(r.amount_usd*exchangeRate).toFixed(0)}</div>
+      </td>
+      <td>
+        <div class="cat-tag" style="background:${CAT_COLORS[r.category]}18;color:${CAT_COLORS[r.category]};border:1px solid ${CAT_COLORS[r.category]}33">
+          <select class="inline-sel" style="color:${CAT_COLORS[r.category]}" onchange="updateField(${r.id},'category',this.value)" onclick="event.stopPropagation()">
+            ${CATS.map(c=>`<option value="${c}" ${c===r.category?'selected':''} style="background:#111;color:#e2e2d8">${c}</option>`).join('')}
+          </select>
+        </div>
+      </td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.items)}" ondblclick="startEdit(event,${r.id},'items')">
+        <span id="cell_${r.id}_items" style="font-size:12px;color:#666">${esc(r.items)||'—'}</span>
+      </td>
+      <td style="font-size:11px" ondblclick="startEdit(event,${r.id},'payment_method')">
+        <span id="cell_${r.id}_payment_method">${esc(r.payment_method)||'—'}</span>
+      </td>
+      <td onclick="event.stopPropagation()">
+        <button class="delete-btn" onclick="deleteReceipt(${r.id})">×</button>
+      </td>
+    </tr>
+  `}).join('');
+}
+
+// ─── Inline Edit ──────────────────────────────────────────────────────────────
+function startEdit(e, id, field) {
+  e.stopPropagation();
+  const cell = document.getElementById(`cell_${id}_${field}`);
+  if (!cell) return;
+  const r = receipts.find(x => x.id === id);
+  const val = r[field] || '';
+  const type = field === 'date' ? 'date' : 'text';
+  cell.innerHTML = `<input class="inline-edit" type="${type}" value="${esc(val)}"
+    onblur="commitEdit(${id},'${field}',this.value)"
+    onkeydown="if(event.key==='Enter')this.blur();if(event.key==='Escape'){this.value='${esc(val)}';this.blur();}">`;
+  cell.querySelector('input').focus();
+}
+
+function commitEdit(id, field, value) {
+  updateField(id, field, value);
+  const cell = document.getElementById(`cell_${id}_${field}`);
+  if (cell) cell.innerHTML = esc(value) || '—';
+}
+
+function updateField(id, field, value) {
+  const r = receipts.find(x => x.id === id);
+  if (!r) return;
+  if (field === 'amount_usd') r[field] = parseFloat(value) || 0;
+  else if (field === 'subtotal_usd' || field === 'tax_usd' || field === 'tip_usd') r[field] = parseFloat(value) || 0;
+  else r[field] = value;
+  if (field === 'tax_usd') r.base_tax_usd = r.tax_usd;
+  if (field === 'tip_usd') r.base_tip_usd = r.tip_usd;
+  if (field === 'tax_usd' || field === 'tip_usd' || field === 'subtotal_usd') {
+    syncReceiptTotals(r);
+  } else if (field === 'amount_usd') {
+    r.subtotal_usd = Math.max(0, r.amount_usd - (parseFloat(r.tax_usd) || 0) - (parseFloat(r.tip_usd) || 0));
+  }
+  save();
+  renderSidebar();
+  if (selectedId === id) renderDetail(r);
+}
+
+// ─── Detail Panel ─────────────────────────────────────────────────────────────
+function openDetail(id) {
+  selectedId = id;
+  const r = receipts.find(x => x.id === id);
+  if (!r) return;
+  const panel = document.getElementById('detailPanel');
+  panel.classList.remove('hidden');
+  renderDetail(r);
+  renderTable();
+}
+
+function renderDetail(r) {
+  const color = CAT_COLORS[r.category];
+  const items = r.line_items || [];
+  const activeItems = items.filter(it => !it.excluded);
+  const itemsTotal = activeItems.reduce((s, it) => s + (it.amount || 0), 0);
+  const excludedCount = items.filter(it => it.excluded).length;
+  const imageSrc = resolveReceiptImageSrc(r);
+
+  document.getElementById('detailContent').innerHTML = `
+    ${imageSrc ? `<div class="detail-img-wrap">
+      <img src="${imageSrc}" alt="receipt">
+      <button class="detail-img-zoom" onclick="openImagePreview('${escJsArg(imageSrc)}')" title="放大查看">⤢</button>
+    </div>` : ''}
+    <div class="detail-body">
+      ${r.parse_warning ? `
+      <div class="parse-alert ${r.line_items_valid ? 'good' : ''}">
+        <div class="parse-alert-title">${r.line_items_valid ? 'Parse Check Passed' : 'Parse Check Warning'}</div>
+        <div class="parse-alert-body">${esc(r.parse_warning)}</div>
+      </div>` : ''}
+      <div class="detail-field">
+        <label>Amount</label>
+        <div class="detail-amount">$${r.amount_usd.toFixed(2)}</div>
+        <div class="detail-cny">≈ ¥${(r.amount_usd*exchangeRate).toFixed(0)} 人民币 · 汇率 ${exchangeRate}</div>
+      </div>
+
+      <div class="detail-field">
+        <label>Merchant</label>
+        <input class="form-input" value="${esc(r.merchant)}" style="font-size:14px"
+          onchange="updateField(${r.id},'merchant',this.value)">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="detail-field">
+          <label>Date</label>
+          <input class="form-input" type="date" value="${r.date}" style="font-size:13px"
+            onchange="updateField(${r.id},'date',this.value)">
+        </div>
+        <div class="detail-field">
+          <label>Category</label>
+          <div class="cat-tag" style="background:${color}18;color:${color};border:1px solid ${color}33;display:flex;align-items:center">
+            <select style="background:transparent;border:none;color:${color};font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer;outline:none;width:100%"
+              onchange="updateField(${r.id},'category',this.value);openDetail(${r.id})">
+              ${CATS.map(c=>`<option value="${c}" ${c===r.category?'selected':''} style="background:#111;color:#e2e2d8">${c}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="detail-field">
+        <label>Payment Method</label>
+        <input class="form-input" value="${esc(r.payment_method)}" style="font-size:13px"
+          onchange="updateField(${r.id},'payment_method',this.value)">
+      </div>
+
+      <!-- LINE ITEMS -->
+      <div class="detail-field">
+        <label>Line Items ${items.length ? `<span style="color:var(--text3);margin-left:6px">${activeItems.length}/${items.length} active · $${itemsTotal.toFixed(2)}${excludedCount ? ` · ${excludedCount} excluded` : ''}</span>` : ''}</label>
+        ${items.length ? `
+        <table class="items-table">
+          <thead><tr>
+            <th style="width:36%">名称</th>
+            <th class="right" style="width:16%">数量</th>
+            <th class="right" style="width:22%">单价</th>
+            <th class="right" style="width:22%">小计</th>
+            <th style="width:92px"></th>
+          </tr></thead>
+          <tbody>
+            ${items.map(it => `
+            <tr class="${it.excluded ? 'excluded' : ''}">
+              <td class="name-cell"><input value="${esc(it.name)}" placeholder="名称"
+                onchange="updateLineItem(${r.id},'${escJsArg(it.id)}','name',this.value)"></td>
+              <td class="right mono"><input value="${it.qty}" type="number" min="0" step="any" style="width:40px;text-align:right"
+                onchange="updateLineItem(${r.id},'${escJsArg(it.id)}','qty',this.value)"></td>
+              <td class="right mono"><input value="${it.unit_price.toFixed(2)}" type="number" min="0" step="0.01" style="width:56px;text-align:right"
+                onchange="updateLineItem(${r.id},'${escJsArg(it.id)}','unit_price',this.value)"></td>
+              <td class="right mono" style="color:var(--text)">$${it.amount.toFixed(2)}</td>
+              <td>
+                <div class="item-actions">
+                  <button class="item-del-btn ${it.excluded ? 'restore' : ''}" onclick="toggleLineItemExcluded(${r.id},'${escJsArg(it.id)}')">${it.excluded ? '恢复' : '排除'}</button>
+                  ${it.is_manual ? `<button class="item-del-btn remove" onclick="deleteLineItem(${r.id},'${escJsArg(it.id)}')">删除</button>` : ''}
+                </div>
+              </td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+        <div class="line-items-summary">已排除的明细不会计入当前收据总额和左侧/统计页汇总，但会保留在清单里，方便恢复。</div>` : `<div style="font-family:var(--mono);font-size:11px;color:var(--text3);padding:10px 0">暂无明细</div>`}
+
+        <!-- Add item row -->
+        <div class="add-item-row" id="addItemRow_${r.id}">
+          <input placeholder="名称" id="ni_name_${r.id}" style="flex:2">
+          <input placeholder="数量" id="ni_qty_${r.id}" class="w-num" type="number" value="1" min="0" step="any">
+          <input placeholder="金额$" id="ni_amt_${r.id}" class="w-num" type="number" min="0" step="0.01">
+          <button class="add-item-btn" onclick="addLineItem(${r.id})">+ 添加</button>
+        </div>
+
+        <!-- Subtotals -->
+        <div class="subtotal-block">
+          <div class="subtotal-row">
+            <span class="subtotal-label">Subtotal</span>
+            <span class="subtotal-val">$<input value="${(r.subtotal_usd||r.amount_usd).toFixed(2)}" type="number" step="0.01"
+              onchange="updateField(${r.id},'subtotal_usd',this.value)"></span>
+          </div>
+          <div class="subtotal-row">
+            <span class="subtotal-label">Tax</span>
+            <span class="subtotal-val">$<input value="${(r.tax_usd||0).toFixed(2)}" type="number" step="0.01"
+              onchange="updateField(${r.id},'tax_usd',this.value)"></span>
+          </div>
+          <div class="subtotal-row">
+            <span class="subtotal-label">Tip</span>
+            <span class="subtotal-val">$<input value="${(r.tip_usd||0).toFixed(2)}" type="number" step="0.01"
+              onchange="updateField(${r.id},'tip_usd',this.value)"></span>
+          </div>
+          <div class="subtotal-row" style="margin-top:4px;padding-top:6px;border-top:1px solid var(--border)">
+            <span class="subtotal-label" style="color:var(--text)">Total</span>
+            <span class="subtotal-val total">$${r.amount_usd.toFixed(2)}</span>
+          </div>
+          <div style="margin-top:6px">
+            <button class="btn btn-ghost" style="width:100%;font-size:10px;padding:6px" onclick="updateField(${r.id},'amount_usd', (${r.subtotal_usd||0})+(${r.tax_usd||0})+(${r.tip_usd||0}));openDetail(${r.id})">
+              重新计算 Total = Subtotal + Tax + Tip
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-field">
+        <label>Notes</label>
+        <textarea class="detail-note" placeholder="添加备注..."
+          onchange="updateField(${r.id},'note',this.value)">${esc(r.note||'')}</textarea>
+      </div>
+      <div style="padding-top:8px;border-top:1px solid var(--border)">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3)">
+          Added: ${new Date(r.created_at||r.date).toLocaleString('zh-CN')}
+        </div>
+      </div>
+      <button class="btn btn-danger" style="width:100%" onclick="deleteReceipt(${r.id})">删除此记录</button>
+    </div>
+  `;
+}
+
+function closeDetail() {
+  selectedId = null;
+  document.getElementById('detailPanel').classList.add('hidden');
+  renderTable();
+}
+
+function openImagePreview(src) {
+  const modal = document.getElementById('imagePreviewModal');
+  const img = document.getElementById('imagePreviewImg');
+  if (!modal || !img || !src) return;
+  img.src = src;
+  modal.classList.add('open');
+}
+
+function closeImagePreview() {
+  const modal = document.getElementById('imagePreviewModal');
+  const img = document.getElementById('imagePreviewImg');
+  if (modal) modal.classList.remove('open');
+  if (img) img.src = '';
+}
+
+function toggleSidebarWidth() {
+  sidebarWide = !sidebarWide;
+  storage.setItem('receipt_tracker_sidebar_wide', JSON.stringify(sidebarWide));
+  syncPanelWidths();
+  setTimeout(syncPanelWidths, 220);
+}
+
+function toggleDetailWidth() {
+  detailWide = !detailWide;
+  storage.setItem('receipt_tracker_detail_wide', JSON.stringify(detailWide));
+  syncPanelWidths();
+  setTimeout(syncPanelWidths, 220);
+}
+
+// ─── Stats View ───────────────────────────────────────────────────────────────
+function renderStats() {
+  const sv = document.getElementById('statsView');
+  if (!sv.classList.contains('active')) return;
+  const total = receipts.reduce((s, r) => s + r.amount_usd, 0);
+
+  // By category
+  const byCat = {};
+  CATS.forEach(c => byCat[c] = { count: 0, total: 0 });
+  receipts.forEach(r => { byCat[r.category].count++; byCat[r.category].total += r.amount_usd; });
+  const maxCat = Math.max(...Object.values(byCat).map(c => c.total));
+
+  // By merchant
+  const byMerch = {};
+  receipts.forEach(r => { byMerch[r.merchant] = (byMerch[r.merchant] || 0) + r.amount_usd; });
+  const topMerch = Object.entries(byMerch).sort((a,b) => b[1]-a[1]).slice(0, 5);
+
+  // By date (last 14 days)
+  const byDate = {};
+  const today = new Date();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    byDate[d.toISOString().split('T')[0]] = 0;
+  }
+  receipts.forEach(r => { if (byDate.hasOwnProperty(r.date)) byDate[r.date] += r.amount_usd; });
+
+  sv.innerHTML = `
+    <div class="stat-card2" style="grid-column:span 2">
+      <h3>Category Breakdown</h3>
+      ${CATS.filter(c => byCat[c].count > 0).map(c => `
+        <div class="cat-bar-row">
+          <div class="cat-bar-name" style="color:${CAT_COLORS[c]}">${c}</div>
+          <div class="cat-bar-track">
+            <div class="cat-bar-fill" style="width:${maxCat>0?byCat[c].total/maxCat*100:0}%;background:${CAT_COLORS[c]}"></div>
+          </div>
+          <div class="cat-bar-val">$${byCat[c].total.toFixed(2)}</div>
+        </div>
+      `).join('')}
+      ${receipts.length === 0 ? '<div style="text-align:center;font-family:var(--mono);font-size:11px;color:var(--text3);padding:20px">暂无数据</div>' : ''}
+    </div>
+
+    <div class="stat-card2">
+      <h3>Top Merchants</h3>
+      ${topMerch.length ? topMerch.map((m,i) => `
+        <div class="top-merchant">
+          <div class="top-merchant-rank">${i+1}</div>
+          <div class="top-merchant-name">${esc(m[0])}</div>
+          <div class="top-merchant-amount">$${m[1].toFixed(2)}</div>
+        </div>
+      `).join('') : '<div style="font-family:var(--mono);font-size:11px;color:var(--text3);padding:8px 0">暂无数据</div>'}
+    </div>
+
+    <div class="stat-card2">
+      <h3>Summary</h3>
+      ${[
+        ['总消费', '$' + total.toFixed(2)],
+        ['人民币约', '¥' + (total * exchangeRate).toFixed(0)],
+        ['参考汇率', exchangeRate.toFixed(4)],
+        ['收据数量', receipts.length + ' 张'],
+        ['平均每笔', receipts.length ? '$' + (total/receipts.length).toFixed(2) : '—'],
+        ['最高单笔', receipts.length ? '$' + Math.max(...receipts.map(r => r.amount_usd)).toFixed(2) : '—'],
+        ['天数跨度', (() => {
+          if (receipts.length < 2) return '—';
+          const dates = receipts.map(r => new Date(r.date));
+          const span = Math.ceil((Math.max(...dates) - Math.min(...dates)) / 86400000);
+          return span + ' 天';
+        })()],
+      ].map(([k,v]) => `
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--text3)">${k}</span>
+          <span style="font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--accent);letter-spacing:1px">${v}</span>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="stat-card2 daily-card" style="grid-column:span 2">
+      <h3>Daily Spending — Last 14 Days</h3>
+      <div class="daily-chart-wrap">
+        <canvas id="lineChart"></canvas>
+      </div>
+    </div>
+  `;
+
+  // Line chart
+  setTimeout(() => {
+    const lctx = document.getElementById('lineChart');
+    if (!lctx) return;
+    new Chart(lctx, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(byDate).map(d => d.slice(5)),
+        datasets: [{
+          data: Object.values(byDate),
+          backgroundColor: Object.values(byDate).map(v => v > 0 ? 'rgba(232,216,74,0.7)' : 'rgba(255,255,255,0.05)'),
+          borderRadius: 2,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: {
+          callbacks: { label: ctx => ` $${ctx.parsed.y.toFixed(2)}` },
+          backgroundColor: '#1c1c1c', borderColor: '#2a2a2a', borderWidth: 1,
+          bodyFont: { family: 'IBM Plex Mono', size: 11 }
+        }},
+        scales: {
+          x: { grid: { color: '#1a1a1a' }, ticks: { color: '#444', font: { family: 'IBM Plex Mono', size: 9 } } },
+          y: { grid: { color: '#1a1a1a' }, ticks: { color: '#444', font: { family: 'IBM Plex Mono', size: 9 }, callback: v => '$'+v } }
+        }
+      }
+    });
+  }, 50);
+}
+
+// ─── Actions ──────────────────────────────────────────────────────────────────
+function setCat(c) { filterCat = c; renderAll(); }
+function setSort(field) {
+  const sel = document.getElementById('sortSel');
+  const cur = sel.value;
+  if (cur === field+'_desc') sel.value = field+'_asc';
+  else sel.value = field+'_desc';
+  renderTable();
+}
+
+function deleteReceipt(id) {
+  if (!confirm('确定要删除这条记录吗？')) return;
+  receipts = receipts.filter(r => r.id !== id);
+  if (selectedId === id) closeDetail();
+  save(); renderAll();
+  syncWatcherKnownSources();
+  showToast('记录已删除');
+}
+
+function clearAll() {
+  if (!confirm(`确定要清除全部 ${receipts.length} 条记录吗？此操作不可撤销。`)) return;
+  receipts = []; selectedId = null;
+  document.getElementById('detailPanel').classList.add('hidden');
+  save(); renderAll();
+  syncWatcherKnownSources();
+  showToast('所有记录已清除');
+}
+
+function openExportModal() {
+  document.getElementById('exportModal').classList.add('open');
+}
+
+function closeExportModal() {
+  document.getElementById('exportModal').classList.remove('open');
+}
+
+function exportCSV() {
+  openExportModal();
+}
+
+function openModal() {
+  document.getElementById('f_date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('f_merchant').value = '';
+  document.getElementById('f_amount').value = '';
+  document.getElementById('f_items').value = '';
+  document.getElementById('f_payment').value = '';
+  document.getElementById('addModal').classList.add('open');
+  document.getElementById('f_merchant').focus();
+}
+function closeModal() { document.getElementById('addModal').classList.remove('open'); }
+document.getElementById('addModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+document.getElementById('watcherModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeWatcherModal(); });
+document.getElementById('exportModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeExportModal(); });
+
+function submitManual() {
+  const merchant = document.getElementById('f_merchant').value.trim();
+  const amount = parseFloat(document.getElementById('f_amount').value);
+  if (!merchant) { showToast('请输入商家名称', true); return; }
+  if (isNaN(amount) || amount < 0) { showToast('请输入有效金额', true); return; }
+  const r = {
+    id: Date.now(),
+    merchant,
+    date: document.getElementById('f_date').value || new Date().toISOString().split('T')[0],
+    amount_usd: amount,
+    subtotal_usd: amount, tax_usd: 0, tip_usd: 0,
+    base_tax_usd: 0, base_tip_usd: 0,
+    category: document.getElementById('f_category').value,
+    items: document.getElementById('f_items').value,
+    line_items: [],
+    payment_method: document.getElementById('f_payment').value,
+    image: null, note: '', created_at: new Date().toISOString()
+  };
+  receipts.unshift(r);
+  save(); renderAll(); closeModal();
+  showToast(`✓ 已添加：${merchant} $${amount.toFixed(2)}`);
+}
+
+function updateLineItem(receiptId, itemId, field, value) {
+  const receipt = receipts.find(r => r.id === receiptId);
+  if (!receipt) return;
+  const item = (receipt.line_items || []).find(it => String(it.id) === String(itemId));
+  if (!item) return;
+  if (field === 'qty' || field === 'unit_price' || field === 'amount') item[field] = parseFloat(value) || 0;
+  else item[field] = value;
+  if (field === 'qty' || field === 'unit_price') item.amount = (parseFloat(item.qty) || 0) * (parseFloat(item.unit_price) || 0);
+  syncReceiptTotals(receipt);
+  save();
+  renderAll();
+}
+
+function toggleLineItemExcluded(receiptId, itemId) {
+  const receipt = receipts.find(r => r.id === receiptId);
+  if (!receipt) return;
+  const item = (receipt.line_items || []).find(it => String(it.id) === String(itemId));
+  if (!item) return;
+  item.excluded = !item.excluded;
+  syncReceiptTotals(receipt);
+  save();
+  renderAll();
+  showToast(item.excluded ? '该明细已从统计中排除' : '该明细已恢复计入统计');
+}
+
+function addLineItem(receiptId) {
+  const receipt = receipts.find(r => r.id === receiptId);
+  if (!receipt) return;
+  const nameEl = document.getElementById(`ni_name_${receiptId}`);
+  const qtyEl = document.getElementById(`ni_qty_${receiptId}`);
+  const amtEl = document.getElementById(`ni_amt_${receiptId}`);
+  const name = nameEl.value.trim();
+  const qty = parseFloat(qtyEl.value) || 1;
+  const amount = parseFloat(amtEl.value) || 0;
+  if (!name) { showToast('请输入明细名称', true); return; }
+  const unitPrice = qty ? amount / qty : amount;
+  receipt.line_items = receipt.line_items || [];
+  receipt.line_items.push({
+    id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    qty,
+    unit_price: unitPrice,
+    amount,
+    excluded: false,
+    is_manual: true
+  });
+  syncReceiptTotals(receipt);
+  save();
+  renderAll();
+  if (nameEl) nameEl.value = '';
+  if (qtyEl) qtyEl.value = '1';
+  if (amtEl) amtEl.value = '';
+}
+
+function deleteLineItem(receiptId, itemId) {
+  const receipt = receipts.find(r => r.id === receiptId);
+  if (!receipt) return;
+  receipt.line_items = (receipt.line_items || []).filter(it => String(it.id) !== String(itemId));
+  syncReceiptTotals(receipt);
+  save();
+  renderAll();
+  showToast('手动添加的明细已删除');
+}
+
+function buildExportPayload(visibleReceipts) {
+  return visibleReceipts.map(r => {
+    const activeItems = getActiveLineItems(r).map(item => ({
+      name: item.name || '',
+      qty: Number(item.qty || 0),
+      unit_price: Number(item.unit_price || 0),
+      amount: Number(item.amount || 0)
+    }));
+    return {
+      merchant: r.merchant || '',
+      date: r.date || '',
+      category: r.category || '其他',
+      payment_method: r.payment_method || '',
+      amount_usd: Number(r.amount_usd || 0),
+      subtotal_usd: Number(r.subtotal_usd || 0),
+      tax_usd: Number(r.tax_usd || 0),
+      tip_usd: Number(r.tip_usd || 0),
+      cny: Number((Number(r.amount_usd || 0) * exchangeRate).toFixed(2)),
+      items: r.items || '',
+      note: r.note || '',
+      source_path: r.source_path || '',
+      line_items: activeItems
+    };
+  });
+}
+
+function buildMarkdownExport(visibleReceipts) {
+  const lines = [
+    '# Receipt Export',
+    '',
+    `- 导出时间: ${new Date().toLocaleString('zh-CN')}`,
+    `- 当前分类筛选: ${filterCat}`,
+    `- 搜索关键词: ${document.getElementById('searchInput').value || '无'}`,
+    `- 当前排序: ${document.getElementById('sortSel').selectedOptions[0]?.textContent || '默认'}`,
+    `- 参考汇率 USD/CNY: ${exchangeRate.toFixed(3)}`,
+    `- 收据数量: ${visibleReceipts.length}`,
+    ''
+  ];
+  visibleReceipts.forEach((r, index) => {
+    const activeItems = getActiveLineItems(r);
+    lines.push(`## ${index + 1}. ${r.merchant}`);
+    lines.push(`- 日期: ${r.date}`);
+    lines.push(`- 分类: ${r.category}`);
+    lines.push(`- 支付方式: ${r.payment_method || '—'}`);
+    lines.push(`- Total: $${r.amount_usd.toFixed(2)} / ¥${(r.amount_usd * exchangeRate).toFixed(2)}`);
+    lines.push(`- Subtotal: $${(r.subtotal_usd || 0).toFixed(2)} | Tax: $${(r.tax_usd || 0).toFixed(2)} | Tip: $${(r.tip_usd || 0).toFixed(2)}`);
+    if (r.source_path) lines.push(`- 来源文件: ${r.source_path}`);
+    if (r.note) lines.push(`- 备注: ${r.note}`);
+    lines.push('');
+    if (activeItems.length) {
+      lines.push('| 名称 | 数量 | 单价(USD) | 小计(USD) |');
+      lines.push('|---|---:|---:|---:|');
+      activeItems.forEach(item => {
+        lines.push(`| ${item.name || ''} | ${item.qty ?? ''} | ${Number(item.unit_price || 0).toFixed(2)} | ${Number(item.amount || 0).toFixed(2)} |`);
+      });
+    } else {
+      lines.push('_无有效 line items_');
+    }
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+
+function buildHtmlExport(visibleReceipts) {
+  const payload = buildExportPayload(visibleReceipts);
+  const summary = {
+    generatedAt: new Date().toLocaleString('zh-CN'),
+    exchangeRate: Number(exchangeRate.toFixed(3)),
+    filterCat,
+    searchQuery: document.getElementById('searchInput').value || '',
+    sortValue: document.getElementById('sortSel').value || 'date_desc'
+  };
+  const safePayload = JSON.stringify(payload).replace(/</g, '\\u003c');
+  const safeSummary = JSON.stringify(summary).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Receipt Export</title>
+<style>
+  :root { --bg:#0a0a0a; --panel:#131313; --panel2:#191919; --line:#272727; --text:#ececdf; --muted:#8a8a80; --accent:#e8d84a; --green:#7ec8a0; --orange:#ff914d; --purple:#c88fd4; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(180deg,#0a0a0a,#070707 45%,#0b0b0b); color:var(--text); font-family:var(--sans); }
+  .page { max-width:1220px; margin:0 auto; padding:28px 20px 48px; }
+  .hero { display:grid; grid-template-columns:1.25fr 0.75fr; gap:16px; margin-bottom:18px; }
+  .card { background:rgba(19,19,19,0.94); border:1px solid var(--line); border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,0.35); }
+  .hero-main { padding:24px; }
+  .eyebrow { color:var(--muted); font:11px var(--mono); letter-spacing:2px; text-transform:uppercase; }
+  .title { margin-top:10px; font-size:44px; line-height:0.94; letter-spacing:1px; color:var(--accent); font-weight:800; }
+  .sub { margin-top:12px; color:var(--muted); font-size:14px; line-height:1.7; }
+  .hero-side { padding:20px; display:grid; gap:10px; }
+  .metric { display:flex; justify-content:space-between; align-items:end; padding:10px 0; border-bottom:1px solid var(--line); }
+  .metric:last-child { border-bottom:none; }
+  .metric label { color:var(--muted); font:11px var(--mono); letter-spacing:2px; text-transform:uppercase; }
+  .metric strong { color:var(--accent); font-size:28px; font-weight:800; }
+  .toolbar { display:grid; grid-template-columns:1.4fr 0.8fr 0.8fr; gap:12px; margin-bottom:18px; }
+  .toolbar .card { padding:14px; }
+  .toolbar label { display:block; margin-bottom:6px; color:var(--muted); font:11px var(--mono); letter-spacing:2px; text-transform:uppercase; }
+  .input, .sel { width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:11px 12px; font-size:14px; outline:none; }
+  .summary { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; color:var(--muted); font:12px var(--mono); letter-spacing:1px; }
+  .list { display:grid; gap:12px; }
+  details.receipt { background:rgba(19,19,19,0.94); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  details.receipt[open] { border-color:#343434; }
+  summary { list-style:none; cursor:pointer; padding:16px 18px; display:grid; grid-template-columns:minmax(0,1.2fr) 120px 120px 110px; gap:12px; align-items:center; }
+  summary::-webkit-details-marker { display:none; }
+  .merchant { font-weight:700; font-size:17px; }
+  .meta { margin-top:5px; color:var(--muted); font-size:12px; line-height:1.5; }
+  .pill { display:inline-flex; align-items:center; border-radius:999px; padding:4px 8px; font:11px var(--mono); border:1px solid var(--line); margin-right:6px; }
+  .cat-购物 { color:var(--green); background:rgba(126,200,160,0.12); }
+  .cat-餐饮 { color:var(--orange); background:rgba(255,145,77,0.12); }
+  .cat-医疗 { color:var(--purple); background:rgba(200,143,212,0.12); }
+  .amount { text-align:right; color:var(--accent); font-size:28px; font-weight:800; }
+  .muted-cell { text-align:right; color:var(--muted); font:12px var(--mono); }
+  .detail-body { padding:0 18px 18px; border-top:1px solid var(--line); }
+  .detail-grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; padding:14px 0 12px; }
+  .detail-box { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .detail-box label { display:block; color:var(--muted); font:10px var(--mono); letter-spacing:2px; text-transform:uppercase; margin-bottom:6px; }
+  .detail-box strong { font-size:18px; }
+  .items { margin-top:6px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:10px 12px; border-bottom:1px solid var(--line); text-align:left; font-size:13px; }
+  th { color:var(--muted); font:10px var(--mono); letter-spacing:2px; text-transform:uppercase; background:#141414; }
+  td:last-child, th:last-child { text-align:right; }
+  tr:last-child td { border-bottom:none; }
+  .empty { padding:28px; text-align:center; color:var(--muted); }
+  @media (max-width: 980px) { .hero, .toolbar { grid-template-columns:1fr; } summary { grid-template-columns:1fr; } .amount, .muted-cell { text-align:left; } .detail-grid { grid-template-columns:1fr 1fr; } }
+  @media (max-width: 640px) { .page { padding:18px 12px 28px; } .title { font-size:34px; } .detail-grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <div class="card hero-main">
+        <div class="eyebrow">Receipt Export</div>
+        <div class="title">Business Receipt Report</div>
+        <div class="sub">导出时间 ${summary.generatedAt}<br>支持商家、分类、明细与 line items 搜索，并可按商家、日期、金额、分类排序。</div>
+      </div>
+      <div class="card hero-side">
+        <div class="metric"><label>Receipts</label><strong id="metricCount">0</strong></div>
+        <div class="metric"><label>Total USD</label><strong id="metricTotal">$0.00</strong></div>
+        <div class="metric"><label>Rate</label><strong id="metricRate">${summary.exchangeRate.toFixed(3)}</strong></div>
+      </div>
+    </section>
+    <section class="toolbar">
+      <div class="card"><label>搜索</label><input class="input" id="queryInput" placeholder="搜索商家、分类、明细、line items"></div>
+      <div class="card"><label>分类筛选</label><select class="sel" id="catSel"><option value="全部">全部</option></select></div>
+      <div class="card"><label>排序</label><select class="sel" id="sortSel"><option value="merchant_asc">商家 A→Z</option><option value="merchant_desc">商家 Z→A</option><option value="date_desc">日期 ↓</option><option value="date_asc">日期 ↑</option><option value="amount_desc">金额 ↓</option><option value="amount_asc">金额 ↑</option><option value="category_asc">分类 A→Z</option><option value="category_desc">分类 Z→A</option></select></div>
+    </section>
+    <div class="summary" id="summaryLine"></div>
+    <div class="list" id="list"></div>
+  </div>
+<script>
+const RECEIPTS = ${safePayload};
+const EXPORT_META = ${safeSummary};
+const CATEGORY_COLORS = { '餐饮':'cat-餐饮', '购物':'cat-购物', '医疗':'cat-医疗' };
+const q = document.getElementById('queryInput');
+const catSel = document.getElementById('catSel');
+const sortSel = document.getElementById('sortSel');
+const listEl = document.getElementById('list');
+const summaryLine = document.getElementById('summaryLine');
+function escapeHtml(value) { return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function getSearchText(receipt) { return [receipt.merchant, receipt.category, receipt.items, receipt.payment_method, ...(receipt.line_items || []).map(item => item.name)].join(' ').toLowerCase(); }
+function sortReceipts(items, sort) {
+  return [...items].sort((a, b) => {
+    if (sort === 'merchant_asc') return String(a.merchant || '').localeCompare(String(b.merchant || ''), 'zh-CN', { sensitivity:'base' });
+    if (sort === 'merchant_desc') return String(b.merchant || '').localeCompare(String(a.merchant || ''), 'zh-CN', { sensitivity:'base' });
+    if (sort === 'date_desc') return new Date(b.date) - new Date(a.date);
+    if (sort === 'date_asc') return new Date(a.date) - new Date(b.date);
+    if (sort === 'amount_desc') return Number(b.amount_usd || 0) - Number(a.amount_usd || 0);
+    if (sort === 'amount_asc') return Number(a.amount_usd || 0) - Number(b.amount_usd || 0);
+    if (sort === 'category_asc') return String(a.category || '').localeCompare(String(b.category || ''), 'zh-CN', { sensitivity:'base' });
+    if (sort === 'category_desc') return String(b.category || '').localeCompare(String(a.category || ''), 'zh-CN', { sensitivity:'base' });
+    return 0;
+  });
+}
+function getFilteredReceipts() {
+  const query = (q.value || '').trim().toLowerCase();
+  const category = catSel.value || '全部';
+  return RECEIPTS.filter(receipt => {
+    if (category !== '全部' && receipt.category !== category) return false;
+    if (query && !getSearchText(receipt).includes(query)) return false;
+    return true;
+  });
+}
+function render() {
+  const filtered = sortReceipts(getFilteredReceipts(), sortSel.value);
+  const total = filtered.reduce((sum, receipt) => sum + Number(receipt.amount_usd || 0), 0);
+  document.getElementById('metricCount').textContent = filtered.length;
+  document.getElementById('metricTotal').textContent = '$' + total.toFixed(2);
+  summaryLine.textContent = '筛选分类: ' + (catSel.value || '全部') + ' · 搜索: ' + ((q.value || '').trim() || '无') + ' · 当前记录: ' + filtered.length;
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="card empty">当前条件下没有可显示的收据。</div>';
+    return;
+  }
+  listEl.innerHTML = filtered.map((receipt, index) => {
+    const catClass = CATEGORY_COLORS[receipt.category] || '';
+    const rows = (receipt.line_items || []).length
+      ? (receipt.line_items || []).map(item => '<tr><td>' + escapeHtml(item.name || '—') + '</td><td>' + escapeHtml(item.qty ?? '') + '</td><td>$' + Number(item.unit_price || 0).toFixed(2) + '</td><td>$' + Number(item.amount || 0).toFixed(2) + '</td></tr>').join('')
+      : '<tr><td colspan="4" style="color:#8a8a80">无有效 line items</td></tr>';
+    return '<details class="receipt" ' + (index < 4 ? 'open' : '') + '><summary><div><div class="merchant">' + escapeHtml(receipt.merchant || '—') + '</div><div class="meta"><span class="pill ' + catClass + '">' + escapeHtml(receipt.category || '其他') + '</span>' + escapeHtml(receipt.items || '无明细') + '</div></div><div class="muted-cell">' + escapeHtml(receipt.date || '—') + '</div><div class="amount">$' + Number(receipt.amount_usd || 0).toFixed(2) + '</div><div class="muted-cell">' + escapeHtml(receipt.payment_method || '—') + '</div></summary><div class="detail-body"><div class="detail-grid"><div class="detail-box"><label>Subtotal</label><strong>$' + Number(receipt.subtotal_usd || 0).toFixed(2) + '</strong></div><div class="detail-box"><label>Tax</label><strong>$' + Number(receipt.tax_usd || 0).toFixed(2) + '</strong></div><div class="detail-box"><label>Tip</label><strong>$' + Number(receipt.tip_usd || 0).toFixed(2) + '</strong></div><div class="detail-box"><label>CNY</label><strong>¥' + Number(receipt.cny || 0).toFixed(2) + '</strong></div></div><div class="items"><table><thead><tr><th>名称</th><th>数量</th><th>单价</th><th>小计</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + (receipt.note ? '<div class="detail-box" style="margin-top:10px"><label>备注</label><div>' + escapeHtml(receipt.note) + '</div></div>' : '') + (receipt.source_path ? '<div class="meta" style="margin-top:10px">来源文件: ' + escapeHtml(receipt.source_path) + '</div>' : '') + '</div></details>';
+  }).join('');
+}
+const categories = ['全部', ...Array.from(new Set(RECEIPTS.map(receipt => receipt.category || '其他')))];
+catSel.innerHTML = categories.map(category => '<option value="' + escapeHtml(category) + '">' + escapeHtml(category) + '</option>').join('');
+catSel.value = EXPORT_META.filterCat || '全部';
+q.value = EXPORT_META.searchQuery || '';
+sortSel.value = EXPORT_META.sortValue || 'date_desc';
+q.addEventListener('input', render);
+catSel.addEventListener('change', render);
+sortSel.addEventListener('change', render);
+render();
+</scr` + `ipt>
+</body>
+</html>`;
+}
+
+async function saveTextExport(content, filename, mimeType, pickerDescription, extensions) {
+  try {
+    if (window.showSaveFilePicker) {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{
+          description: pickerDescription,
+          accept: { [mimeType]: extensions }
+        }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      return { saved: true, filename };
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return { cancelled: true };
+  }
+  const blob = new Blob([content], { type: `${mimeType};charset=utf-8;` });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return { saved: true, filename, downloaded: true };
+}
+
+async function exportVisible(format) {
+  const visibleReceipts = getSorted(getFiltered());
+  if (!visibleReceipts.length) { showToast('当前没有可导出的记录', true); return; }
+  closeExportModal();
+  const dateStr = new Date().toISOString().split('T')[0];
+  if (format === 'html') {
+    const html = buildHtmlExport(visibleReceipts);
+    const result = await saveTextExport(html, `receipts_${dateStr}.html`, 'text/html', 'HTML 文件', ['.html']);
+    if (result.cancelled) { showToast('已取消导出', true); return; }
+    showToast(`已导出 HTML：${result.filename} · ${visibleReceipts.length} 张收据`);
+    return;
+  }
+  const markdown = buildMarkdownExport(visibleReceipts);
+  const result = await saveTextExport(markdown, `receipts_${dateStr}.md`, 'text/markdown', 'Markdown 文件', ['.md', '.txt']);
+  if (result.cancelled) { showToast('已取消导出', true); return; }
+  showToast(`已导出 MD：${result.filename} · ${visibleReceipts.length} 张收据`);
+}
+
+function switchView(v) {
+  document.getElementById('tableView').classList.toggle('hidden', v !== 'table');
+  document.getElementById('statsView').classList.toggle('active', v === 'stats');
+  document.getElementById('tabTable').classList.toggle('active', v === 'table');
+  document.getElementById('tabStats').classList.toggle('active', v === 'stats');
+  if (v === 'stats') renderStats();
+}
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+function loadAzureConfig() {
+  try {
+    const saved = JSON.parse(storage.getItem(AZURE_CONFIG_KEY) || 'null');
+    return { ...DEFAULT_AZURE_CONFIG, ...(saved || {}) };
+  } catch {
+    return { ...DEFAULT_AZURE_CONFIG };
+  }
+}
+function normalizeAzureEndpoint(endpoint) {
+  let normalized = String(endpoint || '').trim();
+  if (!normalized) return '';
+  try {
+    const url = new URL(normalized);
+    normalized = `${url.origin}${url.pathname}`;
+  } catch {
+    // Keep the raw value if URL parsing fails so validation can surface it.
+  }
+  return normalized
+    .replace(/\/+$/, '')
+    .replace(/\/openai\/responses$/i, '')
+    .replace(/\/openai\/v1\/responses$/i, '')
+    .replace(/\/openai\/deployments\/[^/]+\/responses$/i, '')
+    .replace(/\/openai\/v1$/i, '')
+    .replace(/\/openai$/i, '');
+}
+function resolveAzureModel(cfg) {
+  const config = cfg || azureConfig || DEFAULT_AZURE_CONFIG;
+  const custom = String(config.customModel || '').trim();
+  const preset = String(config.modelPreset || 'gpt-5.4').trim();
+  return custom || preset;
+}
+function isAzureConfigReady() {
+  const config = azureConfig || DEFAULT_AZURE_CONFIG;
+  return !!(normalizeAzureEndpoint(config.endpoint) && config.apiKey && resolveAzureModel(config));
+}
+function handleModelPresetChange() {
+  const preset = document.getElementById('modelPresetInput').value || 'gpt-5.4';
+  const row = document.getElementById('customModelRow');
+  const label = row?.querySelector('label');
+  if (label) label.textContent = preset === 'custom' ? '自定义 Deployment Name *' : '自定义 Deployment Name';
+}
+function loadAzureConfigToForm() {
+  document.getElementById('apiEndpointInput').value = azureConfig.endpoint || '';
+  document.getElementById('apiKeyInput').value = azureConfig.apiKey || '';
+  document.getElementById('modelPresetInput').value = azureConfig.modelPreset || 'gpt-5.4';
+  document.getElementById('customModelInput').value = azureConfig.customModel || '';
+}
+function syncAzureUI() {
+  const ready = isAzureConfigReady();
+  document.getElementById('apiSetup').style.display = ready ? 'none' : 'flex';
+  document.getElementById('uploadBtn').disabled = !ready;
+  document.getElementById('folderImportBtn').disabled = !ready;
+  document.getElementById('watcherBtn').disabled = !ready;
+  document.getElementById('watcherReconnectBtn').disabled = !ready;
+  document.getElementById('apiStatus').textContent = ready
+    ? `Azure: ${resolveAzureModel()} ✓`
+    : 'Azure: 未设置';
+}
+function extractResponseText(data) {
+  if (typeof data.output_text === 'string' && data.output_text.trim()) return data.output_text;
+  const texts = [];
+  (data.output || []).forEach(item => {
+    (item.content || []).forEach(part => {
+      if (typeof part.text === 'string') texts.push(part.text);
+    });
+  });
+  return texts.join('\n').trim();
+}
+function syncPanelWidths() {
+  const sidebar = document.querySelector('.sidebar');
+  const detail = document.getElementById('detailPanel');
+  const sidebarToggle = document.getElementById('sidebarToggle');
+  const detailToggle = document.getElementById('detailToggle');
+  const detailExpandBtn = document.getElementById('detailExpandBtn');
+  if (sidebar) sidebar.classList.toggle('wide', sidebarWide);
+  if (detail) detail.classList.toggle('wide', detailWide);
+  if (sidebarToggle) sidebarToggle.textContent = sidebarWide ? '‹' : '›';
+  if (detailToggle) detailToggle.textContent = detailWide ? '›' : '‹';
+  if (detailExpandBtn) detailExpandBtn.textContent = detailWide ? '⇠' : '⇢';
+  if (sidebar && sidebarToggle) {
+    const rect = sidebar.getBoundingClientRect();
+    sidebarToggle.style.left = `${rect.right - 9}px`;
+  }
+  if (detail && detailToggle && !detail.classList.contains('hidden')) {
+    const rect = detail.getBoundingClientRect();
+    detailToggle.style.left = `${rect.left - 9}px`;
+    detailToggle.style.display = 'block';
+  } else if (detailToggle) {
+    detailToggle.style.display = 'none';
+  }
+}
+function hydrateReceipts(list) {
+  return (list || []).map(receipt => syncReceiptTotals({
+    ...receipt,
+    receipt_time: normalizeReceiptTime(receipt.receipt_time || receipt.time || ''),
+    line_items_valid: receipt.line_items_valid !== false,
+    parse_warning: receipt.parse_warning || '',
+    subtotal_usd: parseFloat(receipt.subtotal_usd) || parseFloat(receipt.amount_usd) || 0,
+    tax_usd: parseFloat(receipt.tax_usd) || 0,
+    tip_usd: parseFloat(receipt.tip_usd) || 0,
+    base_tax_usd: parseFloat(receipt.base_tax_usd ?? receipt.tax_usd) || 0,
+    base_tip_usd: parseFloat(receipt.base_tip_usd ?? receipt.tip_usd) || 0,
+    image: receipt.image || (receipt.source_path ? watcherFileUrl(receipt.source_path) : null),
+    source_path: receipt.source_path || '',
+    source_key: receipt.source_key || receipt.source_path || '',
+    file_hash: receipt.file_hash || '',
+    line_items: (receipt.line_items || []).map((item, index) => ({
+      id: String(item.id ?? index),
+      name: item.name || '',
+      qty: parseFloat(item.qty) || 1,
+      unit_price: parseFloat(item.unit_price) || (parseFloat(item.amount) || 0),
+      amount: parseFloat(item.amount) || 0,
+      excluded: !!item.excluded,
+      is_manual: !!item.is_manual
+    }))
+  }));
+}
+function getActiveLineItems(receipt) {
+  return (receipt.line_items || []).filter(item => !item.excluded);
+}
+
+function getExpectedSubtotal(receipt) {
+  const subtotal = parseFloat(receipt?.subtotal_usd);
+  if (Number.isFinite(subtotal) && subtotal > 0) return subtotal;
+  const total = parseFloat(receipt?.amount_usd) || 0;
+  const tax = parseFloat(receipt?.tax_usd) || 0;
+  const tip = parseFloat(receipt?.tip_usd) || 0;
+  return Math.max(0, total - tax - tip);
+}
+
+function getActiveLineItemsTotal(receipt) {
+  return getActiveLineItems(receipt).reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+}
+
+function validateReceiptLineItems(receipt) {
+  const items = receipt?.line_items || [];
+  if (!items.length) {
+    receipt.line_items_valid = true;
+    receipt.parse_warning = '';
+    return receipt;
+  }
+  const expectedSubtotal = getExpectedSubtotal(receipt);
+  const lineItemsTotal = getActiveLineItemsTotal(receipt);
+  const diff = Number((lineItemsTotal - expectedSubtotal).toFixed(2));
+  const tolerance = Math.max(0.75, expectedSubtotal * 0.03);
+  const hasMismatch = Math.abs(diff) > tolerance;
+  receipt.line_items_valid = !hasMismatch;
+  receipt.parse_warning = hasMismatch
+    ? `明细合计 $${lineItemsTotal.toFixed(2)} 与小计 $${expectedSubtotal.toFixed(2)} 不匹配，差额 $${Math.abs(diff).toFixed(2)}。当前不使用 AI 明细参与金额计算，请手动修正后恢复。`
+    : '';
+  return receipt;
+}
+
+function syncReceiptTotals(receipt) {
+  if (!receipt) return receipt;
+  const allItems = receipt.line_items || [];
+  const activeItems = getActiveLineItems(receipt);
+  const activeSubtotal = activeItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+  const baseSubtotal = allItems.length
+    ? allItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0)
+    : (parseFloat(receipt.subtotal_usd) || parseFloat(receipt.amount_usd) || 0);
+  const ratio = baseSubtotal > 0 ? Math.max(0, Math.min(1, activeSubtotal / baseSubtotal)) : 1;
+  validateReceiptLineItems(receipt);
+  if (activeItems.length && receipt.line_items_valid) {
+    receipt.subtotal_usd = activeSubtotal;
+    receipt.items = activeItems.map(item => item.name).filter(Boolean).join(', ');
+  } else if (allItems.length) {
+    receipt.subtotal_usd = getExpectedSubtotal(receipt);
+    receipt.items = activeItems.map(item => item.name).filter(Boolean).join(', ');
+  } else {
+    receipt.subtotal_usd = parseFloat(receipt.subtotal_usd) || parseFloat(receipt.amount_usd) || 0;
+  }
+  receipt.base_tax_usd = parseFloat(receipt.base_tax_usd ?? receipt.tax_usd) || 0;
+  receipt.base_tip_usd = parseFloat(receipt.base_tip_usd ?? receipt.tip_usd) || 0;
+  if (allItems.length && receipt.line_items_valid) {
+    receipt.tax_usd = taxTipMode === 'fixed'
+      ? receipt.base_tax_usd
+      : receipt.base_tax_usd * ratio;
+    receipt.tip_usd = taxTipMode === 'fixed'
+      ? receipt.base_tip_usd
+      : receipt.base_tip_usd * ratio;
+  } else {
+    receipt.tax_usd = parseFloat(receipt.tax_usd) || 0;
+    receipt.tip_usd = parseFloat(receipt.tip_usd) || 0;
+  }
+  receipt.amount_usd = (parseFloat(receipt.subtotal_usd) || 0) + receipt.tax_usd + receipt.tip_usd;
+  return receipt;
+}
+function updateExchangeRate(value) {
+  const next = parseFloat(value);
+  if (!next || next <= 0) {
+    showToast('请输入有效汇率', true);
+    document.getElementById('rateInput').value = exchangeRate;
+    return;
+  }
+  exchangeRate = Number(next.toFixed(3));
+  storage.setItem('receipt_tracker_exchange_rate', String(exchangeRate));
+  renderAll();
+  showToast(`汇率已更新为 ${exchangeRate.toFixed(3)}`);
+}
+function updateTaxTipMode(value) {
+  taxTipMode = value === 'fixed' ? 'fixed' : 'proportional';
+  storage.setItem('receipt_tracker_tax_tip_mode', taxTipMode);
+  receipts = receipts.map(syncReceiptTotals);
+  save();
+  renderAll();
+  showToast(taxTipMode === 'fixed' ? '已切换为 Tax/Tip 保持不变' : '已切换为 Tax/Tip 按比例减少');
+}
+function save() {
+  const payload = receipts.map(receipt => ({
+    ...receipt,
+    image: receipt.source_path ? watcherFileUrl(receipt.source_path) : receipt.image
+  }));
+  try {
+    storage.setItem('receipts_v2', JSON.stringify(payload));
+    return true;
+  } catch (err) {
+    console.error('save failed', err);
+    showToast('保存失败：浏览器存储空间不足，当前会话数据仍保留在页面里。建议优先通过监听目录导入本地图片。', true);
+    return false;
+  }
+}
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escJsArg(value) { return String(value ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function showProgress(show, forceReset = false) {
+  const el = document.getElementById('progressLine');
+  if (!el) return;
+  if (forceReset) progressJobs = 0;
+  else if (show) progressJobs += 1;
+  else progressJobs = Math.max(0, progressJobs - 1);
+  el.style.display = progressJobs > 0 ? 'block' : 'none';
+}
+function setProgressStatus(mode, done, total) {
+  progressMode = mode || '';
+  progressDone = Number(done) || 0;
+  progressTotal = Number(total) || 0;
+  const label = document.getElementById('progressLabel');
+  if (!label) return;
+  if (progressTotal > 0) {
+    const prefix = progressMode ? progressMode + ' ' : '';
+    label.textContent = `${prefix}${Math.min(progressDone, progressTotal)}/${progressTotal}`;
+  } else {
+    label.textContent = progressMode || '处理中...';
+  }
+}
+function showToast(msg, isErr) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' error' : '');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeWatcherModal(); closeImagePreview(); closeDetail(); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); document.getElementById('searchInput').focus(); }
+});
+window.addEventListener('resize', syncPanelWidths);
+document.querySelector('.sidebar')?.addEventListener('transitionend', syncPanelWidths);
+document.getElementById('detailPanel')?.addEventListener('transitionend', syncPanelWidths);
+
+init();
+</script>
+</body>
+</html>
